@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Ronin</title>
+<meta name="claude:search" content="A story-driven browser game that teaches C and C++ through a samurai adventure. A young ronin travels through four provinces, learning from senseis and purifying bug oni in duels won by predicting program output, fixing buggy lines and filling in missing code. Visual-novel dialogue, painted landscapes, hearts and stars, like a coding RPG for exam revision.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE story game: calm, painterly, a little funny
+   IDEA an illustrated handscroll; each province a painted panel, dialogue written on washi paper
+   PICTURE the stage: layered landscape per province with Ren facing a sensei or an oni
+   COLOUR night indigo ground, washi paper panels, vermilion seal red, one sky palette per province
+   TYPE Shippori Mincho B1 for titles and names, Zen Kaku Gothic New for text, JetBrains Mono for code
+   LAYOUT one column up to 980px: stage on top, paper panel under it; phone keeps the same order */
+:root{color-scheme:dark;--bg:#12162a;--paper:#f4ecdc;--ink:#1d1a16;--muted:#6b6255;--red:#d6362a;--edge:#070912;--code:#1d1b17;--ok:#1d9a57;--bad:#d6362a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:#efe8da;font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #ffb4a6;outline-offset:2px}
+h1,h2,h3,.nm,.big{font-family:"Shippori Mincho B1",Georgia,serif}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+code{background:rgba(29,26,22,.1);padding:1px 5px;border-radius:5px;font-size:.9em;overflow-wrap:anywhere}
+#app{max-width:980px;margin:0 auto;padding:16px max(16px,4vw) 48px}
+.stage{position:relative;height:clamp(200px,34vw,300px);border-radius:18px;overflow:hidden;border:3px solid var(--edge);background:#222}
+.stage>svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.who{position:absolute;bottom:-4px;width:clamp(104px,21vw,180px);transition:filter .2s}
+.who svg{display:block;width:100%;height:auto}
+.who.l{left:5%}.who.r{right:5%}
+.who.dim{filter:brightness(.5) saturate(.6)}
+.hp{position:absolute;top:10px;width:min(40%,260px);background:rgba(7,9,18,.72);border-radius:10px;padding:6px 10px;font-size:13px;color:#fff}
+.hp.l{left:10px}.hp.r{right:10px;text-align:right}
+.hp b{display:block;font-family:"Shippori Mincho B1",Georgia,serif;font-size:15px;line-height:1.2}
+.meter{height:8px;border-radius:4px;background:rgba(255,255,255,.18);margin-top:5px;overflow:hidden}
+.meter i{display:block;height:100%;background:#ff6b57;transition:width .3s}
+.hearts{display:flex;gap:3px;margin-top:4px}.hp.r .hearts{justify-content:flex-end}.hearts svg{width:20px;height:20px}
+.slash{position:absolute;right:8%;top:40%;width:34%;height:6px;background:#fff;border-radius:3px;transform:rotate(-28deg) scaleX(0);opacity:0;box-shadow:0 0 14px #fff}
+.stage.hit .slash{animation:slash .45s ease-out}
+.stage.hit .who.r{animation:shake .4s}
+.stage.hurt{animation:hurt .45s}
+@keyframes slash{30%{opacity:1;transform:rotate(-28deg) scaleX(1)}100%{opacity:0;transform:rotate(-28deg) scaleX(1.1)}}
+@keyframes shake{25%{transform:translateX(8px)}50%{transform:translateX(-6px)}75%{transform:translateX(4px)}}
+@keyframes hurt{30%{box-shadow:inset 0 0 0 999px rgba(214,54,42,.35)}}
+.paper{background:var(--paper);color:var(--ink);border:3px solid var(--edge);border-radius:16px;padding:clamp(16px,3vw,24px);margin-top:14px;box-shadow:0 6px 0 var(--edge)}
+.say{cursor:pointer;min-height:150px;display:flex;flex-direction:column}
+.say .tag{align-self:flex-start;background:var(--red);color:#fff;font-family:"Shippori Mincho B1",Georgia,serif;font-weight:800;padding:2px 14px;border-radius:8px;margin-bottom:8px;font-size:17px}
+.say p{margin:0 0 12px;font-size:18px;line-height:1.6;max-width:68ch;flex:1}
+.say.nar p{font-style:italic;color:#4a4238}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--red);color:#fff;border:2px solid var(--edge);border-radius:12px;padding:9px 18px;min-height:44px;font-weight:700;box-shadow:0 3px 0 var(--edge)}
+.btn.alt{background:var(--paper);color:var(--ink)}
+.btn.ghost{background:transparent;color:inherit;border-color:currentColor;box-shadow:none}
+.btn:active{transform:translateY(2px);box-shadow:none}
+.scroll h2{font-size:clamp(26px,4vw,34px);line-height:1.1;margin:0 0 8px}
+.scroll p{font-size:17px;margin:0 0 14px;max-width:70ch}
+.kind{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--ink);color:var(--paper);margin:0 0 8px}
+.prompt{font-family:"Zen Kaku Gothic New",system-ui,sans-serif;font-size:clamp(19px,3vw,24px);line-height:1.25;margin:0 0 14px;font-weight:700;text-wrap:balance}
+.code{background:var(--code);color:#efe7d6;border-radius:12px;padding:12px 0;margin:0 0 14px;overflow-x:auto;font-size:15px;line-height:1.6;font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+.code .ln{display:block;padding:0 14px;white-space:pre;min-height:1.6em}
+.code .ln::before{content:attr(data-n);display:inline-block;width:2.2em;color:#7d7462;user-select:none}
+button.ln{width:100%;text-align:left;background:none;border:0;border-left:4px solid transparent;font:inherit;color:inherit}
+button.ln:hover:not(:disabled){background:#2d2a24;border-left-color:#ff8a75}
+button.ln.ok{background:#1d4a2f;border-left-color:#3ddc84}button.ln.no{background:#5a2018;border-left-color:#ff7a5c}
+.k{color:#ff9e64}.s{color:#b8e07a}.n{color:#7ac8ff}.c{color:#8a8272;font-style:italic}.p{color:#d7a6ff}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{display:flex;gap:10px;align-items:flex-start;text-align:left;background:#fffaf0;border:2px solid var(--ink);border-radius:12px;padding:10px 14px;min-height:48px;color:var(--ink)}
+.opt:hover:not(:disabled){background:#fff}
+.opt b{flex:none;width:24px;height:24px;border-radius:7px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-size:13px}
+.opt pre{margin:0;white-space:pre-wrap;font-size:15px}
+.opt.ok{background:#d6f5e2}.opt.no{background:#ffd9d1}
+.opt:disabled{cursor:default}
+.code input{font:inherit;font-size:16px;background:#fff6d1;color:#1a1710;border:0;border-radius:5px;padding:0 6px;width:9em;height:1.5em}
+.code input.ok{background:#bdf0d1}.code input.no{background:#ffc9bd}
+.fb{margin-top:14px;border-radius:12px;padding:12px 16px;border:2px solid var(--ink)}
+.fb.ok{background:#d6f5e2}.fb.no{background:#ffe1d9}
+.fb h3{margin:0 0 4px;font-size:19px}.fb p{margin:0 0 10px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin-bottom:12px}
+.top h1{font-size:clamp(36px,7vw,56px);line-height:1.05;letter-spacing:-.01em;margin:0}
+.top p{margin:0;color:#c9c0ae}
+.chip{border:1.5px solid #5a5f78;border-radius:999px;padding:4px 12px;font-weight:700;white-space:nowrap;font-size:14px}
+.title-ov{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(transparent,rgba(7,9,18,.85));display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center}
+.prov{background:var(--paper);color:var(--ink);border:3px solid var(--edge);border-radius:16px;overflow:hidden;margin-top:18px;box-shadow:0 6px 0 var(--edge)}
+.prov .band{height:96px;position:relative}.prov .band svg{position:absolute;inset:0;width:100%;height:100%}
+.prov .in{padding:14px 18px 18px}
+.prov h2{margin:0;font-size:24px;line-height:1.15}
+.prov .sub{margin:2px 0 14px;color:var(--muted);font-size:15px}
+.route{display:flex;flex-wrap:wrap;gap:14px 6px}
+.node{background:none;border:0;padding:0;width:102px;display:flex;flex-direction:column;align-items:center;text-align:center;color:var(--ink)}
+.node .dot{width:56px;height:56px;border-radius:50%;background:#fffaf0;border:3px solid var(--ink);display:grid;place-items:center;font-weight:800;font-size:20px;font-family:"Shippori Mincho B1",Georgia,serif;transition:transform .15s}
+.node:hover .dot{transform:translateY(-3px)}
+.node.done .dot{background:var(--ink);color:var(--paper)}
+.node.boss .dot{background:var(--red);color:#fff;border-radius:12px}
+.node.next .dot{box-shadow:0 0 0 4px #fffaf0,0 0 0 7px var(--red)}
+.node .nm{font-size:13px;line-height:1.25;margin-top:5px;font-family:"Zen Kaku Gothic New",system-ui,sans-serif}
+.stars{display:flex;gap:1px;justify-content:center;height:15px;margin-top:4px}.stars svg{width:15px;height:15px}
+.beats{display:flex;gap:4px;flex-wrap:wrap}.beats i{width:22px;height:6px;border-radius:3px;background:rgba(29,26,22,.18)}.beats i.on{background:var(--red)}
+.learn{cursor:default}.learn .code{margin-top:4px}.tryq{font-weight:700;flex:0 0 auto!important;margin-bottom:10px!important}
+.peek{margin-top:14px;border:2px dashed var(--muted);border-radius:12px;padding:8px 14px}.peek summary{cursor:pointer;font-weight:700;min-height:28px}.peek p{margin:8px 0 4px}
+.res-stars{display:flex;gap:6px;margin:6px 0 10px}.res-stars svg{width:42px;height:42px}
+.big{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0}
+.review li{margin-bottom:10px}
+.foot{font-size:13px;color:#9c94a8;margin-top:22px}
+.linkish{background:none;border:0;text-decoration:underline;padding:4px;color:inherit;font-size:13px}
+@media(max-width:600px){.opts{grid-template-columns:1fr}.who{width:120px}.who.l{left:0}.who.r{right:0}.node{width:88px}.code{font-size:13.5px}.say p{font-size:17px}.hp{width:46%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><h1>Code Ronin</h1><p>Loading…</p></div>
+<script>
+{
+const R = String.raw;
+/*BANK*/
+const MODS = [
+{n:'Fundamentals of C', k:'Island 1', col:'#e8512f', lv:[
+ {n:'Hello, C', l:"C was created by Dennis Ritchie at Bell Labs in the early 1970s (it grew out of BCPL and B) to write Unix. It is small, fast, portable and close to the hardware. Every program starts at `main()`. Building one runs four stages: preprocessor → compiler → assembler → linker, which produces the executable.", qs:[
+  {t:'m',q:'Who developed C, and where?',o:['Dennis Ritchie, Bell Labs','Bjarne Stroustrup, Bell Labs','James Gosling, Sun Microsystems','Ken Thompson, MIT'],e:'Dennis Ritchie built C at Bell Labs around 1972, evolving it from B.'},
+  {t:'m',q:'Which order turns a .c file into an executable?',o:['Preprocess → Compile → Assemble → Link','Compile → Preprocess → Link → Assemble','Link → Compile → Assemble → Preprocess','Assemble → Compile → Preprocess → Link'],e:'The preprocessor expands #include/#define, the compiler makes assembly, the assembler makes object code, the linker joins it with libraries.'},
+  {t:'f',q:'Fill in the header that declares printf.',c:R`#include <___>
+int main(void) {
+    printf("Hi");
+    return 0;
+}`,a:['stdio.h'],e:'`stdio.h` (standard input/output) declares `printf` and `scanf`.'},
+  {t:'b',q:'This won\'t compile. Click the broken line.',c:R`#include <stdio.h>
+int main(void) {
+    printf("Hello, C!\n")
+    return 0;
+}`,a:2,e:'Every statement ends with a semicolon. `printf(...)` is missing its `;`.'},
+  {t:'m',q:'Which stage handles #include and #define?',o:['Preprocessor','Compiler','Linker','Loader'],e:'Lines starting with `#` are preprocessor directives, handled before real compilation.'},
+  {t:'o',c:R`#include <stdio.h>
+int main(void) {
+    printf("C");
+    printf("is\n");
+    printf("fun");
+    return 0;
+}`,o:['Cis\nfun','C\nis\nfun','C is fun','Cisfun'],e:'printf adds no spaces or newlines on its own. Only the `\\n` after "is" breaks the line.'}
+ ]},
+ {n:'Data types', l:"`char` holds one character like `'A'`. `int` holds whole numbers and `long` holds bigger whole numbers. `float` holds decimals (about 7 digits) and `double` holds more precise decimals (about 15 digits). Putting a decimal into an int chops off the fraction. `const` makes a variable read-only.", qs:[
+  {t:'o',c:R`float f = 7.9;
+int i = f;
+printf("%d", i);`,o:['7','8','7.9','compile error'],e:'Storing a decimal in an int drops the fraction (it does not round), so 7.9 becomes 7.'},
+  {t:'m',q:'Best type for 3.14159265358979 without losing digits?',o:['double','float','int','char'],e:'double keeps about 15 to 16 significant digits; float only about 7.'},
+  {t:'m',q:'Which type should store a single letter like A?',o:['char','int','double','long'],e:'char holds one character, written in single quotes: `char grade = \'A\';`.'},
+  {t:'o',c:R`int a = 7 / 2;
+float b = 7 / 2;
+float c = 7 / 2.0;
+printf("%d %.1f %.1f", a, b, c);`,o:['3 3.0 3.5','3 3.5 3.5','3.5 3.5 3.5','3 3.0 3.0'],e:'7 / 2 uses two ints, so C does whole-number division first: 3. Storing that 3 in a float makes it 3.0, not 3.5. In c, 2.0 is a decimal, so the division keeps the .5.'},
+  {t:'b',q:'Click the line the compiler rejects.',c:R`#include <stdio.h>
+int main(void) {
+    const int MAX = 10;
+    int count = 5;
+    MAX = 20;
+    printf("%d %d", MAX, count);
+    return 0;
+}`,a:4,e:'MAX is `const`, so assigning to it after initialisation is an error.'},
+  {t:'o',c:R`double d = 10 / 4;
+printf("%f", d);`,o:['2.000000','2.500000','2.5','2'],e:'C does not simplify fractions like we do on paper. 10 and 4 are both ints, so it divides as whole numbers first: 10 / 4 = 2, and the .5 is thrown away. Only then is 2 stored in d, which prints as 2.000000. Write 10.0 / 4 to get 2.500000.'}
+ ]},
+ {n:'printf and scanf', l:"`printf` prints values using format specifiers: `%d` for int, `%f` for float and double, `%c` for char. `%f` shows 6 decimal places; `%.2f` shows 2. `scanf` reads input into a variable and needs its address: `scanf(\"%d\", &n)`.", qs:[
+  {t:'o',c:R`int a = 5;
+float b = 2.5;
+printf("%d %f", a, b);`,o:['5 2.500000','5 2.5','5.000000 2.500000','5 2'],e:'%d prints the int as is; %f prints 6 digits after the decimal point.'},
+  {t:'o',c:R`printf("%.2f", 3.14159);`,o:['3.14','3.141590','3.1','3.15'],e:'%.2f rounds to two places after the decimal point.'},
+  {t:'b',q:'This crashes at runtime. Click the bug.',c:R`#include <stdio.h>
+int main(void) {
+    int age;
+    printf("Enter age: ");
+    scanf("%d", age);
+    printf("You are %d\n", age);
+    return 0;
+}`,a:4,e:'scanf needs where to store the value: `&age`, not `age`.'},
+  {t:'f',q:'Print a single character.',c:R`char ch = 'Z';
+printf("%___", ch);`,a:['c'],e:'`%c` prints one character.'},
+  {t:'f',q:'Read a decimal price from the keyboard.',c:R`float price;
+scanf("___", &price);`,a:['%f'],e:'`%f` reads into a float; `&price` gives scanf the address to store it.'},
+  {t:'o',c:R`printf("%.1f %.3f", 10.0 / 4, 1.0);`,o:['2.5 1.000','2.50 1.0','2 1','2.500000 1.000000'],e:'The number after the dot sets how many decimal places %f shows.'}
+ ]},
+ {n:'Operators', l:"Arithmetic `+ - * / %` (integer `/` drops the fraction, `%` gives the remainder). Relational operators give 1 (true) or 0 (false). `&&` and `||` short-circuit: they stop as soon as the answer is known. `x++` uses x then adds 1; `++x` adds 1 then uses it. `+=`, `*=`, `%=` combine an operation with assignment.", qs:[
+  {t:'o',c:R`int a = 17, b = 5;
+printf("%d %d", a / b, a % b);`,o:['3 2','3.4 2','3 3','2 3'],e:'17 / 5 is 3 with remainder 2.'},
+  {t:'o',c:R`int x = 5;
+int y = x++ + 10;
+printf("%d %d", x, y);`,o:['6 15','6 16','5 15','5 16'],e:'Post-increment uses the old value (5) in the sum, then x becomes 6.'},
+  {t:'o',c:R`int i = 3;
+int j = ++i * 2;
+printf("%d %d", i, j);`,o:['4 8','4 6','3 6','3 8'],e:'Pre-increment makes i 4 first, then 4 × 2 = 8.'},
+  {t:'o',c:R`int a = 0, b = 5;
+if (a != 0 && b / a > 1)
+    printf("big");
+else
+    printf("safe");`,o:['safe','big','crash (divide by zero)','nothing'],e:'a != 0 is false, so && stops there and b / a never runs.'},
+  {t:'o',c:R`printf("%d %d %d", 5 > 3, 5 == 3, !0);`,o:['1 0 1','true false true','1 0 0','5 3 0'],e:'Comparisons give 1 or 0, and !0 is 1.'},
+  {t:'o',c:R`int n = 10;
+n += 5;
+n *= 2;
+n %= 7;
+printf("%d", n);`,o:['2','30','4','0'],e:'10 → 15 → 30 → 30 % 7 = 2.'}
+ ]},
+ {n:'Bitwise, ternary, precedence', l:"Bitwise operators work on individual bits: `&` AND, `|` OR, `^` XOR, `~` NOT, `<<` and `>>` shift (x << 1 doubles x). The ternary `cond ? a : b` picks a value. Precedence, high to low: unary, then `* / %`, then `+ -`, shifts, relational, equality, `&`, `^`, `|`, `&&`, `||`, `?:`, then assignment (which groups right to left).", qs:[
+  {t:'o',c:R`printf("%d %d %d", 6 & 3, 6 | 3, 6 ^ 3);`,o:['2 7 5','2 7 1','1 1 0','6 3 9'],e:'6 = 110, 3 = 011. AND = 010 (2), OR = 111 (7), XOR = 101 (5).'},
+  {t:'o',c:R`printf("%d %d", 5 << 2, 40 >> 3);`,o:['20 5','10 5','20 13','7 37'],e:'Shifting left by 2 multiplies by 4; shifting right by 3 divides by 8.'},
+  {t:'o',c:R`int n = 7;
+printf("%c", n % 2 == 0 ? 'E' : 'O');`,o:['O','E','1','7'],e:"7 % 2 is 1, the condition is false, so the ternary picks 'O' (for odd)."},
+  {t:'o',c:R`int r = 2 + 3 * 4 - 6 / 2;
+printf("%d", r);`,o:['11','17','7','14'],e:'* and / first: 2 + 12 − 3 = 11.'},
+  {t:'m',q:'How does = associate in a = b = c = 5?',o:['Right to left','Left to right','It has no associativity','It depends on the compiler'],e:'Assignment is right-associative: c = 5 runs first, then b = c, then a = b.'},
+  {t:'o',c:R`int x = 10;
+printf("%d", x > 5 && x < 8 || x == 10);`,o:['1','0','10','compile error'],e:'&& binds tighter than ||: (1 && 0) || 1 = 1.'},
+  {t:'f',q:'Test whether n is odd using a bitwise operator.',c:R`if (n ___ 1)
+    printf("odd");`,a:['&'],e:'n & 1 keeps only the lowest bit, which is 1 for odd numbers.'}
+ ]},
+ {n:'Decision making', l:"`if`/`else` chooses a branch. An else-if ladder tests conditions top to bottom and runs only the first true one. An `else` pairs with the nearest unmatched `if`. `switch` jumps to the matching `case` and falls through the rest until a `break`; it works on integer types (int, char, enum), not floats.", qs:[
+  {t:'o',c:R`int marks = 72;
+if (marks >= 90) printf("A");
+else if (marks >= 70) printf("B");
+else if (marks >= 50) printf("C");
+else printf("F");`,o:['B','BC','A','C'],e:'72 fails the first test, passes the second; the rest of the ladder is skipped.'},
+  {t:'o',c:R`int d = 2;
+switch (d) {
+    case 1: printf("one ");
+    case 2: printf("two ");
+    case 3: printf("three ");
+    default: printf("other");
+}`,o:['two three other','two','two other','one two three other'],e:'With no break, execution falls through every case after the match.'},
+  {t:'b',q:'This always prints "ten". Click the bug.',c:R`int x = 5;
+if (x = 10)
+    printf("ten");
+else
+    printf("not ten");`,a:1,e:'`=` assigns 10 (which is true). Comparison needs `==`.'},
+  {t:'o',c:R`int a = 5, b = 0;
+if (a > 0)
+    if (b > 0)
+        printf("both");
+else
+    printf("else");`,o:['else','both','nothing','bothelse'],e:'Indentation lies: the else belongs to the nearest if, (b > 0), which is false.'},
+  {t:'m',q:'Which type can NOT be the expression of a switch?',o:['float','int','char','enum'],e:'case labels must be integer constants, so float and double are not allowed.'},
+  {t:'f',q:'Stop the + case from falling into the - case.',c:R`switch (op) {
+    case '+': r = a + b; ___;
+    case '-': r = a - b; break;
+}`,a:['break'],e:'`break` leaves the switch.'}
+ ]},
+ {n:'Loops', l:"`for (init; test; step)` suits counted loops. `while` tests before each round; `do { } while ();` tests after, so it runs at least once. Loops can nest. `break` leaves the loop, `continue` skips to the next round, and `goto label;` jumps anywhere in the function (legal, but hard to read).", qs:[
+  {t:'o',c:R`for (int i = 0; i < 10; i += 3)
+    printf("%d ", i);`,o:['0 3 6 9','0 3 6 9 12','3 6 9','0 3 6'],e:'i takes 0, 3, 6, 9; at 12 the test fails.'},
+  {t:'o',c:R`int i = 10;
+do {
+    printf("%d", i);
+} while (i < 5);`,o:['10','(nothing)','5','an endless loop'],e:'do-while runs the body once before checking the condition.'},
+  {t:'o',c:R`for (int i = 1; i <= 5; i++) {
+    if (i == 3) continue;
+    if (i == 5) break;
+    printf("%d", i);
+}`,o:['124','1245','12','1234'],e:'3 is skipped by continue; the loop ends at 5 before printing.'},
+  {t:'o',c:R`for (int i = 1; i <= 3; i++) {
+    for (int j = 1; j <= i; j++)
+        printf("*");
+    printf("\n");
+}`,o:['*\n**\n***','***\n***\n***','***\n**\n*','******'],e:'The inner loop runs i times on row i.'},
+  {t:'b',q:'This loop never ends. Click the bug.',c:R`int sum = 0;
+for (int i = 1; i <= 5; i--)
+    sum += i;
+printf("%d", sum);`,a:1,e:'i-- moves away from 5, so i <= 5 stays true. It should be i++.'},
+  {t:'o',c:R`int n = 0;
+again:
+n++;
+if (n < 3) goto again;
+printf("%d", n);`,o:['3','2','0','an endless loop'],e:'goto jumps back to the label until n reaches 3.'},
+  {t:'o',c:R`int i = 0;
+while (i++ < 3)
+    printf("%d", i);`,o:['123','012','0123','1234'],e:'The test uses the old i, then i is incremented before the print.'}
+ ]}
+]},
+{n:'Functions and storage classes', k:'Island 2', col:'#2f6bff', lv:[
+ {n:'Functions', l:"Functions split a program into modules. A prototype like `int add(int, int);` declares the name, return type and parameters before use; the definition holds the body. Arguments are copied into parameters, and `return` sends one value back. `void` means no value. Library functions (like `sqrt` in math.h) are pre-written; user-defined ones you write yourself.", qs:[
+  {t:'m',q:'Which is a valid prototype for a function taking two ints and returning a float?',o:['float avg(int, int);','avg(int a, int b) float;','float avg(int a; int b);','int avg(float, float);'],e:'Return type, name, then parameter types separated by commas, ending in a semicolon.'},
+  {t:'o',c:R`#include <stdio.h>
+int square(int n) { return n * n; }
+int main(void) {
+    printf("%d", square(square(2)));
+    return 0;
+}`,o:['16','4','8','256'],e:'The inner call gives 4; square(4) is 16.'},
+  {t:'b',q:'Click the line the compiler complains about.',c:R`#include <stdio.h>
+int add(int a, int b);
+int main(void) {
+    printf("%d", add(2, 3));
+    return 0;
+}
+int add(int a, int b) {
+    int s = a + b;
+    return;
+}`,a:8,e:'add promises an int but `return;` sends nothing back. It should be `return s;`.'},
+  {t:'f',q:'This function returns nothing.',c:R`___ greet(void) {
+    printf("Hi");
+}`,a:['void'],e:'`void` as the return type means no value is returned.'},
+  {t:'m',q:'Which is true of library functions?',o:['They are pre-written and declared in headers like math.h','You must write their body before using them','They cannot take arguments','They need no header or linking'],e:'Library functions come with the compiler; you include the header and call them.'}
+ ]},
+ {n:'Call by value and reference', l:"C passes copies of arguments (call by value), so changing a parameter doesn't touch the caller's variable. To let a function change it, pass its address and take a pointer parameter (call by reference): `void bump(int *p)` called as `bump(&n)`.", qs:[
+  {t:'o',c:R`#include <stdio.h>
+void show(int x) { x = x * 2; printf("%d ", x); }
+int main(void) {
+    int a = 5;
+    show(a);
+    printf("%d", a);
+    return 0;
+}`,o:['10 5','10 10','5 5','5 10'],e:'show changes its own copy; a stays 5.'},
+  {t:'o',c:R`#include <stdio.h>
+void swap(int a, int b) { int t = a; a = b; b = t; }
+int main(void) {
+    int x = 1, y = 2;
+    swap(x, y);
+    printf("%d %d", x, y);
+    return 0;
+}`,o:['1 2','2 1','2 2','1 1'],e:'Only the copies are swapped. Real swapping needs pointers.'},
+  {t:'f',q:'Finish swap by reference.',c:R`void swap(int *a, int *b) {
+    int t = *a;
+    *a = *b;
+    ___ = t;
+}`,a:['*b'],e:'Write the saved value into the place b points to: `*b = t;`.'},
+  {t:'f',q:'Call it so x and y really swap.',c:R`int x = 1, y = 2;
+swap(___, &y);`,a:['&x'],e:'Pass the address of x with `&x`.'},
+  {t:'o',c:R`#include <stdio.h>
+void bump(int *p) { (*p)++; }
+int main(void) {
+    int n = 7;
+    bump(&n); bump(&n);
+    printf("%d", n);
+    return 0;
+}`,o:['9','7','8','an address'],e:'Each call adds 1 to n through the pointer.'}
+ ]},
+ {n:'Recursion', l:"A recursive function calls itself on a smaller problem and must have a base case that stops it. `fact(n) = n * fact(n-1)` with `fact(1) = 1`; `fib(n) = fib(n-1) + fib(n-2)`. Tower of Hanoi with n disks needs 2ⁿ − 1 moves. Recursion is short and elegant but every call uses stack memory, so iteration is usually faster and safer for deep problems.", qs:[
+  {t:'f',q:'Give factorial its base case value.',c:R`int fact(int n) {
+    if (n <= 1) return ___;
+    return n * fact(n - 1);
+}`,a:['1'],e:'0! and 1! are both 1.'},
+  {t:'o',c:R`#include <stdio.h>
+int fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+int main(void) {
+    for (int i = 0; i < 7; i++) printf("%d ", fib(i));
+    return 0;
+}`,o:['0 1 1 2 3 5 8','1 1 2 3 5 8 13','0 1 2 3 5 8 13','1 2 3 5 8 13 21'],e:'Each term is the sum of the two before it, starting 0, 1.'},
+  {t:'m',q:'Fewest moves to solve Tower of Hanoi with 4 disks?',o:['15','16','8','7'],e:'2⁴ − 1 = 15.'},
+  {t:'o',c:R`#include <stdio.h>
+void down(int n) {
+    if (n == 0) return;
+    printf("%d", n);
+    down(n - 1);
+    printf("%d", n);
+}
+int main(void) { down(3); return 0; }`,o:['321123','321','123321','332211'],e:'Prints on the way down, then again as each call returns.'},
+  {t:'m',q:'Main drawback of recursion versus a loop?',o:['Every call uses stack memory; very deep recursion can overflow','It cannot return a value','It only works with arrays','It is not allowed in C'],e:'Each call adds a stack frame, which also makes it slower than a loop.'},
+  {t:'b',q:'This recursion never stops. Click the line that needs fixing.',c:R`int sum(int n) {
+    return n + sum(n - 1);
+}`,a:1,e:'No base case. Add something like `if (n == 0) return 0;`.'}
+ ]},
+ {n:'Storage classes', l:"`auto` is the default for local variables: created when the block starts, gone when it ends. A `static` local keeps its value between calls and starts at 0. `extern` declares a global defined elsewhere (another file). `register` hints to keep a variable in a CPU register, so you can't take its address. Scope is where a name is visible; lifetime is how long it exists.", qs:[
+  {t:'o',c:R`#include <stdio.h>
+void tick(void) {
+    static int c = 0;
+    int d = 0;
+    c++; d++;
+    printf("%d%d ", c, d);
+}
+int main(void) { tick(); tick(); tick(); return 0; }`,o:['11 21 31','11 11 11','11 22 33','12 23 34'],e:'c is static and keeps counting; d is auto and resets to 0 each call.'},
+  {t:'m',q:'What does extern int total; do?',o:['Declares total, defined elsewhere, without allocating it','Creates a new local variable','Makes total read-only','Stores total in a register'],e:'extern says "this exists somewhere else"; the linker connects it.'},
+  {t:'b',q:'Click the line the compiler rejects.',c:R`#include <stdio.h>
+int main(void) {
+    register int fast = 10;
+    int *p = &fast;
+    printf("%d", *p);
+    return 0;
+}`,a:3,e:'You cannot take the address of a register variable.'},
+  {t:'o',c:R`#include <stdio.h>
+int x = 1;
+int main(void) {
+    int x = 2;
+    {
+        int x = 3;
+        printf("%d", x);
+    }
+    printf("%d", x);
+    return 0;
+}`,o:['32','33','31','12'],e:'The innermost x hides the others inside its block; outside it, the x = 2 is visible.'},
+  {t:'m',q:'Starting value of a global or static int you never initialise?',o:['0','garbage','1','-1'],e:'Static storage is zero-initialised. Uninitialised auto variables hold garbage.'}
+ ]},
+ {n:'One-dimensional arrays', l:"`int a[5];` holds 5 ints side by side, at indices 0 to 4. `int a[] = {1, 2, 3};` sizes itself. Missing initialisers become 0. The element count is `sizeof(a) / sizeof(a[0])`. C never checks bounds, so going past the end is a silent bug.", qs:[
+  {t:'o',c:R`int a[5] = {1, 2};
+printf("%d %d", a[1], a[4]);`,o:['2 0','2 garbage','1 0','compile error'],e:'Indices start at 0; elements without initialisers are 0.'},
+  {t:'o',c:R`int a[] = {4, 8, 15, 16, 23};
+int s = 0;
+for (int i = 0; i < 5; i++) s += a[i];
+printf("%d", s);`,o:['66','43','23','5'],e:'4 + 8 + 15 + 16 + 23 = 66.'},
+  {t:'b',q:'Click the line that writes past the array.',c:R`int a[5];
+for (int i = 0; i <= 5; i++)
+    a[i] = i * i;`,a:1,e:'Valid indices are 0 to 4. `i <= 5` also writes a[5]; use `i < 5`.'},
+  {t:'f',q:'Count the elements of a.',c:R`int a[] = {3, 1, 4, 1, 5, 9};
+int n = sizeof(a) / ___;`,a:['sizeof(a[0])','sizeof a[0]','sizeof(int)','sizeof(*a)'],e:'Total bytes divided by bytes per element.'},
+  {t:'o',c:R`int a[] = {1, 2, 3, 4};
+for (int i = 3; i >= 0; i -= 2)
+    printf("%d", a[i]);`,o:['42','4321','31','43'],e:'i is 3 then 1, so a[3] and a[1] print.'}
+ ]}
+]},
+{n:'Arrays, strings, pointers, structures', k:'Island 3', col:'#7b4ff0', lv:[
+ {n:'2D arrays and matrices', l:"`int m[2][3]` has 2 rows and 3 columns, stored row by row. Addition: `c[i][j] = a[i][j] + b[i][j]`. Transpose swaps rows and columns: `t[j][i] = m[i][j]`. Multiplication: `c[i][j] += a[i][k] * b[k][j]`, which needs columns of A = rows of B. Arrays can have more dimensions, like `int x[3][4][2]`.", qs:[
+  {t:'o',c:R`int m[2][3] = {{1, 2, 3}, {4, 5, 6}};
+printf("%d %d", m[1][0], m[0][2]);`,o:['4 3','2 6','4 2','5 3'],e:'Row 1, column 0 is 4; row 0, column 2 is 3.'},
+  {t:'f',q:'Finish the transpose.',c:R`for (int i = 0; i < R; i++)
+    for (int j = 0; j < C; j++)
+        t[j][i] = ___;`,a:['m[i][j]'],e:'Element (i, j) moves to (j, i).'},
+  {t:'m',q:'A is 2×3 and B is 3×4. What size is A × B?',o:['2×4','3×3','2×3','Not possible'],e:'Inner sizes (3 and 3) must match; the result takes the outer sizes.'},
+  {t:'f',q:'Finish the multiplication step.',c:R`for (int k = 0; k < N; k++)
+    c[i][j] += a[i][k] * ___;`,a:['b[k][j]'],e:'Row i of A times column j of B.'},
+  {t:'o',c:R`int a[2][2] = {{1, 2}, {3, 4}};
+int b[2][2] = {{5, 6}, {7, 8}};
+int c[2][2] = {0};
+for (int i = 0; i < 2; i++)
+    for (int j = 0; j < 2; j++)
+        for (int k = 0; k < 2; k++)
+            c[i][j] += a[i][k] * b[k][j];
+printf("%d %d %d %d", c[0][0], c[0][1], c[1][0], c[1][1]);`,o:['19 22 43 50','5 12 21 32','6 8 10 12','19 43 22 50'],e:'c[0][0] = 1×5 + 2×7 = 19, c[0][1] = 1×6 + 2×8 = 22, and so on.'},
+  {t:'m',q:'How many elements in int x[3][4][2]?',o:['24','9','12','32'],e:'3 × 4 × 2 = 24.'}
+ ]},
+ {n:'Passing arrays, strings', l:"Passing an array passes the address of its first element, so the function can change the caller's array. For a 2D array, every size but the first must be given: `void f(int m[][3], int rows)`. A string is a char array ending in `'\\0'`, so `\"hello\"` needs 6 bytes. `scanf(\"%s\", s)` stops at whitespace; `fgets` reads a whole line.", qs:[
+  {t:'o',c:R`#include <stdio.h>
+void zero(int a[], int n) { for (int i = 0; i < n; i++) a[i] = 0; }
+int main(void) {
+    int v[3] = {7, 8, 9};
+    zero(v, 2);
+    printf("%d %d %d", v[0], v[1], v[2]);
+    return 0;
+}`,o:['0 0 9','7 8 9','0 0 0','0 8 9'],e:'Arrays are passed by address, so zero changes the first 2 elements of v itself.'},
+  {t:'m',q:'Which prototype accepts a 2D array with 3 columns?',o:['void f(int m[][3], int rows);','void f(int m[][], int rows);','void f(int m[3][], int rows);','void f(int m);'],e:'The compiler needs the column count to find m[i][j].'},
+  {t:'m',q:'How many bytes does char s[] = "hello"; take?',o:['6','5','4','8'],e:'5 letters plus the terminating \\0.'},
+  {t:'o',c:R`char s[] = "code";
+s[0] = 'm';
+printf("%s", s);`,o:['mode','code','m','mcode'],e:'A char array is editable one element at a time.'},
+  {t:'b',q:'Click the line with the bug.',c:R`#include <stdio.h>
+int main(void) {
+    char name[5] = "Charlie";
+    printf("%s", name);
+    return 0;
+}`,a:2,e:'"Charlie" needs 8 bytes (7 letters + \\0), but the array holds only 5.'},
+  {t:'m',q:'scanf("%s", s) reads input "New York". What is stored in s?',o:['"New"','"New York"','"York"','nothing'],e:'%s stops at whitespace. Use fgets(s, size, stdin) for a full line.'}
+ ]},
+ {n:'String functions', l:"From `<string.h>`: `strlen(s)` counts characters before `'\\0'`; `strcpy(dst, src)` copies; `strcat(dst, src)` appends; `strcmp(a, b)` returns 0 when equal, negative if a sorts first, positive otherwise. The destination must be big enough. An array of strings is a 2D char array: `char days[3][4]`.", qs:[
+  {t:'o',c:R`char s[20] = "Hello";
+int len = strlen(s), size = sizeof(s);
+printf("%d %d", len, size);`,o:['5 20','6 20','5 5','20 20'],e:'strlen counts letters; sizeof gives the whole array size.'},
+  {t:'o',c:R`char a[20] = "foot";
+strcat(a, "ball");
+int n = strlen(a);
+printf("%s %d", a, n);`,o:['football 8','foot 4','ballfoot 8','football 9'],e:'strcat appends "ball" to the end of "foot".'},
+  {t:'o',c:R`if (strcmp("abc", "abd") < 0)
+    printf("first");
+else
+    printf("second");`,o:['first','second','compile error','nothing'],e:"The strings differ at the third letter, and c comes before d in the alphabet, so the result is negative."},
+  {t:'b',q:'This never prints Welcome. Click the bug.',c:R`char pass[] = "open";
+char input[] = "open";
+if (input == pass)
+    printf("Welcome");`,a:2,e:'== compares addresses. Use `strcmp(input, pass) == 0`.'},
+  {t:'f',q:'Copy a string into dst.',c:R`char dst[20];
+___(dst, "copy me");`,a:['strcpy'],e:'`strcpy(dst, src)` copies src, including the \\0.'},
+  {t:'o',c:R`char days[3][4] = {"Mon", "Tue", "Wed"};
+printf("%s %c", days[2], days[1][0]);`,o:['Wed T','Wed M','Tue W','Mon T'],e:'days[2] is "Wed"; days[1][0] is the first letter of "Tue".'}
+ ]},
+ {n:'Pointers', l:"Every variable lives at a memory address. `&x` gives that address; a pointer stores it: `int *p = &x;`. `*p` (indirection) reads or writes the value there. An uninitialised pointer points nowhere useful, so set it to a real address or `NULL` before use. In `int *p, q;` only p is a pointer.", qs:[
+  {t:'o',c:R`int x = 10;
+int *p = &x;
+*p = 25;
+printf("%d", x);`,o:['25','10','an address','compile error'],e:'p points at x, so writing *p changes x.'},
+  {t:'f',q:'Make p point at score.',c:R`int score = 90;
+int *p = ___;`,a:['&score'],e:'`&score` is the address of score.'},
+  {t:'o',c:R`int a = 3, b = 4;
+int *p = &a;
+p = &b;
+*p += a;
+printf("%d %d", a, b);`,o:['3 7','6 4','3 4','7 7'],e:'p is moved to b, so b becomes 4 + 3.'},
+  {t:'m',q:'If int *p = &x;, which expression has the same value as x?',o:['*p','&p','p','&x'],e:'*p follows the pointer to x. p and &x are the address.'},
+  {t:'b',q:'Click the line that causes undefined behaviour.',c:R`#include <stdio.h>
+int main(void) {
+    int *p;
+    *p = 5;
+    printf("%d", *p);
+    return 0;
+}`,a:3,e:'p was never given an address, so writing through it can crash. Point it at a variable first.'},
+  {t:'m',q:'Which declares two int pointers?',o:['int *p, *q;','int* p, q;','int p*, q*;','*int p, q;'],e:'The * belongs to each name. `int* p, q;` makes q a plain int.'}
+ ]},
+ {n:'Pointer arithmetic', l:"`p + 1` moves by one element (sizeof the type), not one byte. An array name acts as a pointer to its first element, so `a[i]` is the same as `*(a + i)`. Subtracting two pointers into the same array gives the number of elements between them. `int **pp` stores the address of a pointer (pointer to pointer). Functions can take pointers to walk through arrays and strings.", qs:[
+  {t:'o',c:R`int a[] = {10, 20, 30, 40};
+int *p = a;
+p += 2;
+printf("%d %d", *p, *(p - 1));`,o:['30 20','12 11','30 10','20 10'],e:'p moves two elements forward to a[2]; p − 1 is a[1].'},
+  {t:'o',c:R`int a[] = {5, 6, 7};
+printf("%d", *(a + 1) + 2[a]);`,o:['13','8','11','compile error'],e:'*(a + 1) is a[1] = 6, and 2[a] means *(2 + a) = a[2] = 7.'},
+  {t:'o',c:R`int x = 5;
+int *p = &x;
+int **pp = &p;
+**pp = 9;
+printf("%d %d", x, *p);`,o:['9 9','5 9','9 5','5 5'],e:'**pp follows two links: pp → p → x.'},
+  {t:'m',q:'p is an int* holding address 1000, and sizeof(int) is 4. What is p + 3?',o:['1012','1003','1004','1030'],e:'Pointer arithmetic scales by element size: 1000 + 3 × 4.'},
+  {t:'f',q:'Move to the next character.',c:R`int len(const char *s) {
+    int n = 0;
+    while (*s != '\0') { n++; ___; }
+    return n;
+}`,a:['s++','++s','s+=1','s=s+1'],e:'Incrementing s steps to the next char.'},
+  {t:'o',c:R`int a[] = {1, 2, 3, 4, 5};
+int *p = a, *q = &a[4];
+int d = q - p;
+printf("%d", d);`,o:['4','5','16','20'],e:'The difference counts elements, not bytes.'},
+  {t:'o',c:R`int a[] = {10, 20, 30};
+int *p = a;
+int v = *p++;
+printf("%d %d", v, *p);`,o:['10 20','11 10','20 20','10 10'],e:'*p++ reads *p first, then moves p forward.'}
+ ]},
+ {n:'Structures', l:"A `struct` groups related fields: `struct Student { char name[20]; int roll; };`. Use a dot on a variable (`s.roll`) and an arrow on a pointer (`p->roll`, the same as `(*p).roll`). Structures can be nested, stored in arrays, and passed to functions by value (a copy) or by pointer (changes stick).", qs:[
+  {t:'o',c:R`struct Point { int x, y; };
+struct Point p = {3, 4};
+p.x += p.y;
+printf("%d %d", p.x, p.y);`,o:['7 4','3 4','7 7','3 7'],e:'Only x is changed: 3 + 4.'},
+  {t:'f',q:'Access x through a pointer.',c:R`struct Point *ptr = &p;
+printf("%d", ptr___x);`,a:['->'],e:'`ptr->x` is shorthand for `(*ptr).x`.'},
+  {t:'o',c:R`struct Item { char name[10]; int qty; };
+struct Item cart[3] = {{"pen", 2}, {"book", 1}, {"bag", 4}};
+int total = 0;
+for (int i = 0; i < 3; i++) total += cart[i].qty;
+printf("%d %s", total, cart[1].name);`,o:['7 book','7 pen','3 book','6 bag'],e:'2 + 1 + 4 = 7, and cart[1] is the book.'},
+  {t:'o',c:R`struct Date { int d, m, y; };
+struct Emp { char name[10]; struct Date join; };
+struct Emp e = {"Asha", {15, 8, 2024}};
+printf("%s %d/%d", e.name, e.join.d, e.join.m);`,o:['Asha 15/8','Asha 8/15','Asha 15/2024','compile error'],e:'Nested members are reached with two dots: e.join.d.'},
+  {t:'o',c:R`#include <stdio.h>
+struct Box { int w; };
+void grow(struct Box b) { b.w = 100; }
+void grow2(struct Box *b) { b->w = 50; }
+int main(void) {
+    struct Box k = {1};
+    grow(k);
+    printf("%d ", k.w);
+    grow2(&k);
+    printf("%d", k.w);
+    return 0;
+}`,o:['1 50','100 50','1 1','100 100'],e:'grow changes a copy; grow2 changes k through a pointer.'},
+  {t:'b',q:'Click the line the compiler rejects.',c:R`struct Car { int speed; };
+struct Car c = {60};
+struct Car *p = &c;
+printf("%d", p.speed);`,a:3,e:'p is a pointer, so use `p->speed`.'}
+ ]}
+]},
+{n:'C++ and object-oriented programming', k:'Island 4', col:'#0f9b84', lv:[
+ {n:'From C to C++', l:"Bjarne Stroustrup started C++ at Bell Labs in 1979 as \"C with Classes\". It keeps C and adds classes, references, overloading and more. OOP has four pillars: encapsulation (bundle data with functions and hide it), abstraction (show only what's needed), inheritance (build on an existing class) and polymorphism (one interface, many forms). `cout <<` prints, `cin >>` reads, `cerr` reports errors. Namespaces group names; `::` is the scope resolution operator.", qs:[
+  {t:'m',q:'Who created C++?',o:['Bjarne Stroustrup','Dennis Ritchie','James Gosling','Guido van Rossum'],e:'Stroustrup, at Bell Labs, starting in 1979.'},
+  {t:'m',q:'Bundling data with the functions that use it, and hiding the data, is called:',o:['Encapsulation','Inheritance','Polymorphism','Overloading'],e:'Encapsulation keeps data private behind member functions.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+int x = 1;
+int main() {
+    int x = 2;
+    cout << x << ::x;
+    return 0;
+}`,o:['21','22','12','11'],e:'x is the local one; ::x reaches the global one.'},
+  {t:'f',q:'Print to the screen.',c:R`std::___ << "Hello";`,a:['cout'],e:'`std::cout` is the standard output stream.'},
+  {t:'o',c:R`#include <iostream>
+namespace A { int v = 10; }
+namespace B { int v = 20; }
+int main() {
+    std::cout << A::v + B::v;
+    return 0;
+}`,o:['30','1020','10','compile error'],e:'Namespaces let two variables share a name; :: picks which one.'},
+  {t:'m',q:'Which stream is meant for error messages?',o:['cerr','cout','cin','cprint'],e:'cerr writes to the standard error stream and is not buffered.'},
+  {t:'m',q:'Which of these does C++ have but C does not?',o:['Function overloading','Pointers','Structures','for loops'],e:'C cannot have two functions with the same name.'}
+ ]},
+ {n:'References, const, inline, overloading', l:"A reference is another name for an existing variable: `int &r = x;`. It must be initialised and always refers to the same variable. `const` makes something read-only. `inline` asks the compiler to paste a small function's body where it's called. Function overloading: several functions with one name but different parameter lists; return type alone is not enough.", qs:[
+  {t:'o',c:R`int x = 5;
+int &r = x;
+r = 12;
+cout << x;`,o:['12','5','an address','compile error'],e:'r is just another name for x.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+void twice(int &n) { n *= 2; }
+int main() {
+    int a = 4;
+    twice(a); twice(a);
+    cout << a;
+    return 0;
+}`,o:['16','8','4','compile error'],e:'A reference parameter changes the caller\'s variable: 4 → 8 → 16.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+int area(int s) { return s * s; }
+int area(int l, int b) { return l * b; }
+double area(double r) { return 3.0 * r * r; }
+int main() {
+    cout << area(3) << " " << area(2, 5) << " " << area(1.0);
+    return 0;
+}`,o:['9 10 3','9 10 1','3 10 3','compile error'],e:'The compiler picks a version by the number and types of arguments.'},
+  {t:'b',q:'Click the line the compiler rejects.',c:R`#include <iostream>
+int main() {
+    const double PI = 3.14159;
+    PI = 3.14;
+    std::cout << PI;
+    return 0;
+}`,a:3,e:'A const variable cannot be assigned again.'},
+  {t:'m',q:'Two functions can NOT be overloaded if they differ only in:',o:['return type','number of parameters','parameter types','order of parameter types'],e:'The call doesn\'t show the return type, so the compiler couldn\'t choose.'},
+  {t:'b',q:'Click the line the compiler rejects.',c:R`#include <iostream>
+int main() {
+    int a = 1;
+    int &r;
+    r = a;
+    std::cout << r;
+    return 0;
+}`,a:3,e:'A reference must be bound when declared: `int &r = a;`.'},
+  {t:'f',q:'Ask the compiler to expand this at each call.',c:R`___ int cube(int x) { return x * x * x; }`,a:['inline'],e:'`inline` is a request; the compiler may ignore it.'}
+ ]},
+ {n:'Classes and objects', l:"A class is a blueprint; an object is one instance of it. Members are `private` by default in a class (`public` by default in a struct). `public` members are reachable from anywhere, `private` only inside the class, `protected` inside the class and its derived classes. Member functions can be defined inside the class or outside with `ClassName::name`.", qs:[
+  {t:'b',q:'Click the line the compiler rejects.',c:R`#include <iostream>
+class Account {
+    int balance = 100;
+};
+int main() {
+    Account a;
+    std::cout << a.balance;
+    return 0;
+}`,a:6,e:'balance is private by default, so main can\'t read it.'},
+  {t:'f',q:'Define the member function outside the class.',c:R`void Circle___setR(double r) { radius = r; }`,a:['::'],e:'`Circle::setR` says setR belongs to Circle.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Counter {
+public:
+    int n = 0;
+    void inc() { n++; }
+};
+int main() {
+    Counter a, b;
+    a.inc(); a.inc(); b.inc();
+    cout << a.n << b.n;
+    return 0;
+}`,o:['21','33','22','12'],e:'Each object has its own n.'},
+  {t:'m',q:'Default access for members of a class?',o:['private','public','protected','none'],e:'class defaults to private; struct defaults to public.'},
+  {t:'m',q:'protected members can be used by:',o:['the class and classes derived from it','any code','only main','only friend functions'],e:'protected is private to outsiders but open to derived classes.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Temp {
+    double c;
+public:
+    void set(double v) { c = v; }
+    double f() { return c * 9 / 5 + 32; }
+};
+int main() {
+    Temp t;
+    t.set(100);
+    cout << t.f();
+    return 0;
+}`,o:['212','100','180','132'],e:'100 × 9 / 5 + 32 = 212. The data stays private behind set and f.'}
+ ]},
+ {n:'Constructors and destructors', l:"A constructor has the class's name and no return type; it runs when an object is created. Kinds: default (no arguments), parameterized (takes arguments) and copy (`ClassName(const ClassName &other)`), which runs when an object is made from another. The destructor `~ClassName()` takes no arguments and runs when the object is destroyed; objects die in reverse order of creation.", qs:[
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class T {
+public:
+    T() { cout << "C"; }
+    ~T() { cout << "D"; }
+};
+int main() {
+    T a;
+    {
+        T b;
+    }
+    cout << "-";
+    return 0;
+}`,o:['CCD-D','CC-DD','CDCD-','C-CDD'],e:'b dies at the end of its inner block, a at the end of main.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Box {
+    int w;
+public:
+    Box() { w = 1; }
+    Box(int x) { w = x; }
+    int get() { return w; }
+};
+int main() {
+    Box a, b(7);
+    cout << a.get() << b.get();
+    return 0;
+}`,o:['17','77','11','07'],e:'a uses the default constructor, b the parameterized one.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class P {
+public:
+    int v;
+    P(int x) : v(x) {}
+    P(const P &o) : v(o.v + 1) { cout << "copy "; }
+};
+int main() {
+    P a(5);
+    P b = a;
+    cout << b.v;
+    return 0;
+}`,o:['copy 6','5','copy 5','6'],e:'P b = a calls the copy constructor, which adds 1 here.'},
+  {t:'m',q:'Which is true of a destructor?',o:['No arguments, no return type, one per class','It can be overloaded','It takes the object as an argument','It must return void explicitly'],e:'Since it takes no arguments it can\'t be overloaded.'},
+  {t:'f',q:'Complete the copy constructor signature.',c:R`Point(___ Point &p) { x = p.x; y = p.y; }`,a:['const'],e:'`const Point &p`: by reference (no endless copying), const (no changes).'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class N {
+    char c;
+public:
+    N(char x) : c(x) {}
+    ~N() { cout << c; }
+};
+int main() {
+    N a('1'), b('2'), c('3');
+    return 0;
+}`,o:['321','123','111','333'],e:'Destructors run in reverse order of construction.'},
+  {t:'b',q:'Click the line the compiler rejects.',c:R`class Dog {
+public:
+    void Dog() { }
+};`,a:2,e:'Constructors have no return type, not even void.'}
+ ]},
+ {n:'Static, friend, this', l:"A `static` data member is shared by every object (one copy) and is defined outside the class: `int Car::count = 0;`. A static member function is called as `Car::getCount()` and can only use static members. A `friend` function is not a member but may use private members. Inside a member function, `this` points to the object it was called on.", qs:[
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Car {
+public:
+    static int count;
+    Car() { count++; }
+};
+int Car::count = 0;
+int main() {
+    Car a, b, c;
+    cout << Car::count;
+    return 0;
+}`,o:['3','1','0','compile error'],e:'All three objects share the same count.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Wallet {
+    int cash = 40;
+    friend int peek(Wallet w);
+};
+int peek(Wallet w) { return w.cash; }
+int main() {
+    Wallet w;
+    cout << peek(w);
+    return 0;
+}`,o:['40','0','compile error: cash is private','an address'],e:'A friend function may read private members.'},
+  {t:'f',q:'The parameter hides the member. Reach the member.',c:R`void setX(int x) { ___->x = x; }`,a:['this'],e:'`this->x` is the member; plain x is the parameter.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Acc {
+public:
+    int v = 0;
+    Acc &add(int n) { v += n; return *this; }
+};
+int main() {
+    Acc a;
+    a.add(2).add(3).add(5);
+    cout << a.v;
+    return 0;
+}`,o:['10','2','5','compile error'],e:'Returning *this by reference lets calls chain on the same object.'},
+  {t:'m',q:'A static member function can directly use:',o:['only static members','every member','only private members','only non-static members'],e:'It has no this pointer, so there is no object whose members it could use.'},
+  {t:'m',q:'Is a friend function a member of the class?',o:['No, it is a non-member that may use private members','Yes, always','Only if declared public','Only if it is static'],e:'It is declared inside the class with friend but defined and called like a normal function.'}
+ ]},
+ {n:'Operator overloading', l:"Operators can work on your own types: `V operator+(const V &o)`. As members, unary operators like `-x` or `++x` take no arguments and binary ones take one. Rules: you can't invent new operators or change precedence or the number of operands, and `::`, `.`, `.*`, `?:` and `sizeof` can't be overloaded. Type conversion: a one-argument constructor turns a basic type into a class; `operator int()` turns a class into a basic type.", qs:[
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class V {
+public:
+    int x, y;
+    V(int a, int b) : x(a), y(b) {}
+    V operator+(const V &o) { return V(x + o.x, y + o.y); }
+};
+int main() {
+    V a(1, 2), b(3, 4);
+    V c = a + b;
+    cout << c.x << "," << c.y;
+    return 0;
+}`,o:['4,6','1,2','3,7','compile error'],e:'a + b calls a.operator+(b).'},
+  {t:'m',q:'Which operator can NOT be overloaded?',o:['::','+','[]','<<'],e:'Scope resolution, member access (.), .*, ?: and sizeof are off limits.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Num {
+public:
+    int v;
+    Num(int a) : v(a) {}
+    Num operator-() { return Num(-v); }
+};
+int main() {
+    Num n(8);
+    Num m = -n;
+    cout << m.v << " " << n.v;
+    return 0;
+}`,o:['-8 8','-8 -8','8 8','8 -8'],e:'The unary minus returns a new object; n is unchanged.'},
+  {t:'f',q:'Overload prefix increment.',c:R`Counter &operator___() { ++n; return *this; }`,a:['++'],e:'`operator++()` with no parameter is prefix; `operator++(int)` is postfix.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Meters {
+    double m;
+public:
+    Meters(double v) : m(v) {}
+    operator int() { return (int)(m * 100); }
+};
+int main() {
+    Meters d = 1.5;
+    int cm = d;
+    cout << cm;
+    return 0;
+}`,o:['150','1','1.5','compile error'],e:'The constructor converts double → Meters; operator int() converts Meters → int.'},
+  {t:'m',q:'Overloading can NOT change an operator\'s:',o:['precedence and number of operands','meaning for your class','return type','parameter type'],e:'a + b * c groups the same way whatever + and * do.'}
+ ]},
+ {n:'Inheritance', l:"Inheritance builds a new class from an existing one: `class Dog : public Animal`. Types: single (one base), multiple (several bases), multilevel (A → B → C), hierarchical (one base, many derived) and hybrid (a mix). Access: public inheritance keeps public and protected as they are; protected inheritance makes both protected; private inheritance makes both private. The base's private members are never accessible in the derived class.", qs:[
+  {t:'m',q:'class B : public A, and class C : public B. Which type?',o:['Multilevel','Multiple','Hierarchical','Hybrid'],e:'A chain of single inheritance is multilevel.'},
+  {t:'m',q:'class Car : public Engine, public Wheels { }; is:',o:['Multiple','Multilevel','Single','Hierarchical'],e:'One class with more than one base.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Animal {
+public:
+    void eat() { cout << "eat "; }
+};
+class Dog : public Animal {
+public:
+    void bark() { cout << "bark"; }
+};
+int main() {
+    Dog d;
+    d.eat();
+    d.bark();
+    return 0;
+}`,o:['eat bark','bark','compile error','bark eat'],e:'Dog inherits eat() from Animal.'},
+  {t:'b',q:'Click the line the compiler rejects.',c:R`#include <iostream>
+class Base {
+    int secret = 7;
+};
+class Derived : public Base {
+public:
+    int show() { return secret; }
+};`,a:6,e:'secret is private to Base. Make it protected to share it with derived classes.'},
+  {t:'m',q:'With private inheritance, a public member of the base becomes ___ in the derived class.',o:['private','public','protected','deleted'],e:'Private inheritance turns inherited public and protected members private.'},
+  {t:'m',q:'Circle, Square and Triangle all inherit from Shape. This is:',o:['Hierarchical','Multiple','Multilevel','Hybrid'],e:'One base, many derived classes.'}
+ ]},
+ {n:'Derived constructors, virtual', l:"Creating a derived object runs the base constructor first, then the derived one; destructors run in reverse. Pass arguments to the base with `Derived(int x) : Base(x)`. In a diamond (B and C inherit A, D inherits both) make A a virtual base (`class B : virtual public A`) so D gets one copy of A. Overriding: a derived class redefines a base function with the same signature; mark it `virtual` in the base so calls through a base pointer run the derived version.", qs:[
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class A { public: A() { cout << "A"; } ~A() { cout << "a"; } };
+class B : public A { public: B() { cout << "B"; } ~B() { cout << "b"; } };
+int main() {
+    B obj;
+    return 0;
+}`,o:['ABba','BAab','ABab','BAba'],e:'Base built first, derived destroyed first.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Shape { public: virtual void draw() { cout << "shape "; } };
+class Circle : public Shape { public: void draw() { cout << "circle "; } };
+int main() {
+    Circle c;
+    Shape *p = &c;
+    p->draw();
+    Shape s = c;
+    s.draw();
+    return 0;
+}`,o:['circle shape','circle circle','shape shape','shape circle'],e:'Through a pointer the virtual call finds Circle. Copying into a plain Shape keeps only the Shape part.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class Base { public: void hi() { cout << "base"; } };
+class Kid : public Base { public: void hi() { cout << "kid"; } };
+int main() {
+    Kid k;
+    Base *p = &k;
+    p->hi();
+    return 0;
+}`,o:['base','kid','basekid','compile error'],e:'Without virtual, the pointer\'s type (Base*) decides.'},
+  {t:'f',q:'Make A a virtual base of B.',c:R`class B : ___ public A { };`,a:['virtual'],e:'`virtual public A` shares one A among all paths.'},
+  {t:'f',q:'Pass x on to the base constructor.',c:R`class Derived : public Base {
+public:
+    Derived(int x) : ___(x) { }
+};`,a:['Base'],e:'The base is initialised in the member initialiser list.'},
+  {t:'m',q:'Why use a virtual base class in a diamond?',o:['So the bottom class gets one shared copy of the top base','To make the base abstract','To speed up function calls','To reach private members'],e:'Without it, D holds two copies of A and a.v is ambiguous.'},
+  {t:'o',c:R`#include <iostream>
+using namespace std;
+class A { public: int v = 1; A() { cout << "A"; } };
+class B : virtual public A { };
+class C : virtual public A { };
+class D : public B, public C { };
+int main() {
+    D d;
+    cout << d.v;
+    return 0;
+}`,o:['A1','AA1','compile error: v is ambiguous','1'],e:'With virtual inheritance, A is built once and v is unambiguous.'}
+ ]}
+]}
+];
+/*END*/
+
+/*LESSONS*/
+// One array of beats per chapter: t = sensei line, c = code, q/o/w = tap-to-answer (o[0] is right), run = o[0] is the program's exact output
+const LESSONS = [
+[
+ [
+  {t:"C was born at Bell Labs in the early 1970s. Dennis Ritchie made it to build the Unix operating system, and it still runs inside phones, cars and other languages."},
+  {t:"Every C program starts at `main`. `#include <stdio.h>` brings in `printf`, which prints text.", c:R`#include <stdio.h>
+int main(void) {
+    printf("Hello");
+    return 0;
+}`, q:'What does it print?', o:['Hello','"Hello"','printf("Hello")'], w:'printf prints what is inside the quotes, without the quotes.', run:1},
+  {t:"`\\n` inside the quotes means new line. Without it, the next printf carries on along the same line.", c:R`printf("Hi\n");
+printf("there");`, q:'How many lines of output?', o:['2','1','0'], w:'\\n ends the first line, so "there" lands on line 2.'},
+  {t:"Building a program has four stages: the preprocessor handles the # lines, the compiler turns C into assembly, the assembler makes machine code, and the linker joins it all into an .exe.", q:'Which stage runs first?', o:['Preprocessor','Linker','Assembler'], w:'Lines starting with # are handled before anything else.'},
+  {t:"Every statement ends with a semicolon. Forget it and the compiler stops you.", q:'Which line is correct?', o:['printf("Hi");','printf("Hi")','printf("Hi"):'], w:'A statement ends with ;'}
+ ],
+ [
+  {t:"A variable is a labelled box. Its type says what fits inside: `int` for whole numbers, `long` for bigger whole numbers, `float` and `double` for decimals, `char` for one character."},
+  {t:"Pick the right box.", q:'Which type fits a price like 49.99?', o:['float','int','char'], w:'49.99 has a decimal part, so it needs float or double.'},
+  {t:"`double` is like `float` but more precise: about 15 digits instead of 7.", q:'For a very precise value like 3.14159265358979, use:', o:['double','float','char'], w:'double keeps about 15 digits; float would lose some.'},
+  {t:"Put a decimal into an `int` and the fraction is chopped off. It is not rounded.", c:R`int marks = 89.9;
+printf("%d", marks);`, q:'What prints?', o:['89','90','89.9'], w:'89.9 is cut down to 89.', run:1},
+  {t:"Watch out: when both numbers are ints, `/` throws the decimal part away before the answer is stored anywhere, even in a double. C does not simplify fractions like we do on paper.", c:R`double d = 7 / 2;
+printf("%f", d);`, q:'What prints?', o:['3.000000','3.500000','3.5'], w:'7 / 2 is worked out with ints first, giving 3. Only then is 3 stored in d. Write 7.0 / 2 to get 3.500000.', run:1},
+  {t:"`const` locks a variable: you set it once and can never change it.", c:R`const int DAYS = 7;`, q:'Can you later write DAYS = 8; ?', o:['No, the compiler stops you','Yes','Only inside main'], w:'const variables are read-only.'}
+ ],
+ [
+  {t:"`printf` fills placeholders: `%d` for int, `%f` for float or double, `%c` for char.", c:R`int age = 19;
+printf("Age %d", age);`, q:'What prints?', o:['Age 19','Age %d','Age age'], w:'%d is replaced by the value of age.', run:1},
+  {t:"`%f` shows 6 decimal places. Put `.2` in the middle to show only 2.", c:R`float cost = 4.5;
+printf("%.2f", cost);`, q:'What prints?', o:['4.50','4.500000','4.5'], w:'%.2f always shows exactly 2 decimals.', run:1},
+  {t:"Several placeholders are filled left to right.", c:R`char g = 'A';
+int m = 92;
+printf("%c %d", g, m);`, q:'What prints?', o:['A 92','92 A','A92'], w:'The first placeholder takes the first value, and the space in the quotes stays.', run:1},
+  {t:"`scanf` reads from the keyboard. It needs the variable's address, written with `&`.", q:'Read an int into n:', o:['scanf("%d", &n);','scanf("%d", n);','scanf(n);'], w:'&n tells scanf where n lives in memory.'}
+ ],
+ [
+  {t:"`/` between two ints gives a whole number. `%` gives the remainder.", c:R`printf("%d %d", 7 / 2, 7 % 2);`, q:'What prints?', o:['3 1','3.5 1','3 0'], w:'7 / 2 is 3 with remainder 1.', run:1},
+  {t:"Comparisons give 1 for true and 0 for false.", c:R`printf("%d", 4 > 9);`, q:'What prints?', o:['0','1','false'], w:'4 > 9 is false, and false is 0.', run:1},
+  {t:"`&&` needs both sides true. `||` needs at least one.", q:'(5 > 2) && (3 > 8) is:', o:['0 (false)','1 (true)'], w:'The right side is false, so && is false.'},
+  {t:"`x++` uses x first, then adds 1. `++x` adds 1 first, then uses it.", c:R`int x = 5;
+int a = x++;
+printf("%d %d", a, x);`, q:'What prints?', o:['5 6','6 6','5 5'], w:'a gets the old 5, then x becomes 6.', run:1},
+  {t:"Shortcuts: `x += 3` means `x = x + 3`. The same works for `-=`, `*=`, `/=` and `%=`.", c:R`int s = 10;
+s -= 4;
+printf("%d", s);`, q:'What prints?', o:['6','14','4'], w:'10 − 4 = 6.', run:1}
+ ],
+ [
+  {t:"Numbers are stored as bits. 6 is `110` and 3 is `011`. `&` keeps a 1 only where both have a 1.", q:'110 & 011 = ?', o:['010 (2)','111 (7)','101 (5)'], w:'Only the middle bit is 1 in both.'},
+  {t:"`|` keeps a 1 where either has one. `^` keeps it where exactly one has it.", q:'110 | 011 = ?', o:['111 (7)','010 (2)','101 (5)'], w:'Every position has a 1 in at least one number.'},
+  {t:"`<<` shifts bits left, doubling the number each step. `>>` shifts right, halving it.", c:R`printf("%d", 3 << 2);`, q:'What prints?', o:['12','6','5'], w:'3 doubled twice: 6, then 12.', run:1},
+  {t:"The ternary `cond ? a : b` is a tiny if-else that gives back a value.", c:R`int age = 20;
+printf("%c", age >= 18 ? 'Y' : 'N');`, q:'What prints?', o:['Y','N','20'], w:'20 >= 18 is true, so it picks Y.', run:1},
+  {t:"Just like in maths, `*`, `/` and `%` run before `+` and `-`.", c:R`printf("%d", 2 + 3 * 4);`, q:'What prints?', o:['14','20','24'], w:'3 * 4 = 12 first, then 2 + 12.', run:1}
+ ],
+ [
+  {t:"`if` runs its block only when the condition is true; `else` runs otherwise.", c:R`int t = 35;
+if (t > 30) printf("hot");
+else printf("ok");`, q:'What prints?', o:['hot','ok','hotok'], w:'35 > 30 is true.', run:1},
+  {t:"An else-if ladder checks from the top and stops at the first true condition.", c:R`int n = 0;
+if (n > 0) printf("pos");
+else if (n < 0) printf("neg");
+else printf("zero");`, q:'What prints?', o:['zero','pos','neg'], w:'Neither test is true, so the last else runs.', run:1},
+  {t:"`switch` jumps to the matching `case`. Each case needs `break`, or it falls into the next one.", c:R`int d = 1;
+switch (d) {
+    case 1: printf("Mon"); break;
+    case 2: printf("Tue"); break;
+}`, q:'What prints?', o:['Mon','MonTue','Tue'], w:'break stops it after case 1.', run:1},
+  {t:"Careful: `=` stores a value, `==` compares.", q:'Which checks whether x equals 10?', o:['if (x == 10)','if (x = 10)','if (x => 10)'], w:'== compares; = would change x to 10.'}
+ ],
+ [
+  {t:"A `for` loop has three parts: start, test and step.", c:R`for (int i = 1; i <= 3; i++)
+    printf("%d", i);`, q:'What prints?', o:['123','0123','1234'], w:'i goes 1, 2, 3; at 4 the test fails.', run:1},
+  {t:"`while` keeps going as long as its test is true.", c:R`int n = 3;
+while (n > 0) {
+    printf("%d", n);
+    n--;
+}`, q:'What prints?', o:['321','3210','123'], w:'It counts down until n reaches 0.', run:1},
+  {t:"`do-while` tests at the end, so the body always runs at least once.", q:'do { ... } while (0); runs the body how many times?', o:['Once','Zero times','Forever'], w:'The test only comes after the first run.'},
+  {t:"`break` leaves the loop; `continue` skips to the next round.", c:R`for (int i = 1; i <= 5; i++) {
+    if (i == 2) continue;
+    if (i == 4) break;
+    printf("%d", i);
+}`, q:'What prints?', o:['13','1345','134'], w:'2 is skipped, and the loop ends at 4.', run:1},
+  {t:"Loops can sit inside loops. The inner one runs fully for every round of the outer one.", c:R`for (int i = 0; i < 2; i++)
+    for (int j = 0; j < 3; j++)
+        printf("*");`, q:'How many stars?', o:['6','5','3'], w:'2 rounds × 3 stars.'}
+ ]
+],
+[
+ [
+  {t:"A function is a named block of code you can call again and again. It takes inputs called parameters and can give back one result with `return`."},
+  {t:"`int twice(int n)` takes an int and returns an int.", c:R`int twice(int n) {
+    return n * 2;
+}`, q:'What is twice(4)?', o:['8','4','6'], w:'n is 4, and it returns 4 * 2.'},
+  {t:"A prototype tells the compiler a function exists before main uses it. It ends with a semicolon.", q:'Which is a prototype?', o:['int add(int a, int b);','int add(int a, int b) { }','add(a, b);'], w:'A prototype is the header plus ; with no body.'},
+  {t:"`void` means the function gives nothing back.", q:'A function that only prints a greeting returns:', o:['void','int','char'], w:'It returns nothing, so void.'},
+  {t:"Library functions come ready-made in headers, like `printf` in stdio.h. User-defined functions are the ones you write.", q:'printf is a:', o:['Library function','User-defined function'], w:'It comes with C, declared in stdio.h.'}
+ ],
+ [
+  {t:"When you call a function, C copies the value into the parameter. Changing the copy leaves the original alone.", c:R`void add1(int x) { x = x + 1; }
+
+int n = 5;
+add1(n);`, q:'What is n after add1(n)?', o:['5','6'], w:'add1 changed only its own copy.'},
+  {t:"To change the original, pass its address with `&` and use `*` inside to reach it.", c:R`void add1(int *x) { *x = *x + 1; }
+
+int n = 5;
+add1(&n);`, q:'What is n now?', o:['6','5'], w:'*x is n itself, so n becomes 6.'},
+  {t:"That is why swapping two variables needs their addresses.", q:'How should swap be called?', o:['swap(&a, &b);','swap(a, b);','swap(*a, *b);'], w:'Pass the addresses so swap can change a and b.'}
+ ],
+ [
+  {t:"A recursive function calls itself on a smaller problem, and a base case stops it.", c:R`int fact(int n) {
+    if (n == 1) return 1;
+    return n * fact(n - 1);
+}`, q:'fact(3) = ?', o:['6','3','9'], w:'3 × fact(2) = 3 × 2 × fact(1) = 3 × 2 × 1.'},
+  {t:"Without a base case it never stops, and the program crashes.", q:'Which line above is the base case?', o:['if (n == 1) return 1;','return n * fact(n - 1);'], w:'It returns without calling fact again.'},
+  {t:"Fibonacci: each number is the sum of the two before it.", q:'0, 1, 1, 2, 3, 5, ?', o:['8','7','10'], w:'3 + 5 = 8.'},
+  {t:"Tower of Hanoi with n disks takes 2ⁿ − 1 moves.", q:'How many moves for 3 disks?', o:['7','6','8'], w:'2³ − 1 = 7.'},
+  {t:"Recursion is short and neat, but every call uses memory. A loop usually does the same job faster."}
+ ],
+ [
+  {t:"A normal local variable (`auto`) is created when its block starts and destroyed when the block ends."},
+  {t:"A `static` local variable is created once and keeps its value between calls.", c:R`void count(void) {
+    static int c = 0;
+    c++;
+    printf("%d", c);
+}
+// count() is called 3 times`, q:'What do the 3 calls print?', o:['123','111','333'], w:'c is never reset; it keeps counting.'},
+  {t:"`extern` says a global variable is defined somewhere else, maybe in another file.", q:'extern int total; does what?', o:['Uses a total defined elsewhere','Creates a new total','Deletes total'], w:'It only declares; it does not create.'},
+  {t:"`register` asks to keep a variable in a CPU register for speed. You cannot take its address with &."},
+  {t:"Scope is where a name can be seen. An inner variable hides an outer one with the same name.", c:R`int x = 1;
+{
+    int x = 2;
+    printf("%d", x);
+}`, q:'What prints?', o:['2','1','12'], w:'Inside the braces, the inner x wins.', run:1}
+ ],
+ [
+  {t:"An array is a row of boxes of the same type, numbered from 0.", c:R`int marks[3] = {70, 85, 90};`, q:'What is marks[1]?', o:['85','70','90'], w:'Index 0 is 70, index 1 is 85.'},
+  {t:"An array of size n has indexes 0 to n − 1.", q:'Last valid index of int a[5]?', o:['4','5','6'], w:'0, 1, 2, 3, 4.'},
+  {t:"Walk through an array with a for loop.", c:R`int a[3] = {2, 4, 6};
+int s = 0;
+for (int i = 0; i < 3; i++)
+    s += a[i];
+printf("%d", s);`, q:'What prints?', o:['12','6','246'], w:'2 + 4 + 6.', run:1},
+  {t:"Values you leave out become 0.", c:R`int a[4] = {9};
+printf("%d", a[2]);`, q:'What prints?', o:['0','9','garbage'], w:'Only a[0] was given; the rest are 0.', run:1}
+ ]
+],
+[
+ [
+  {t:"A 2D array is a table: `int m[2][3]` has 2 rows and 3 columns.", c:R`int m[2][3] = {{1, 2, 3},
+               {4, 5, 6}};`, q:'What is m[1][2]?', o:['6','5','2'], w:'Row 1 is {4, 5, 6}; column 2 is 6.'},
+  {t:"Use two loops: the outer one for rows, the inner one for columns.", c:R`int m[2][2] = {{1, 2}, {3, 4}};
+for (int i = 0; i < 2; i++)
+    for (int j = 0; j < 2; j++)
+        printf("%d", m[i][j]);`, q:'What prints?', o:['1234','1324','4321'], w:'Row by row: 1 2, then 3 4.', run:1},
+  {t:"Adding matrices adds matching cells: `c[i][j] = a[i][j] + b[i][j]`.", q:'{1, 2} + {10, 20} = ?', o:['{11, 22}','{12, 21}','{30}'], w:'1 + 10 and 2 + 20.'},
+  {t:"Transpose turns rows into columns: `t[j][i] = m[i][j]`.", q:'The transpose of a 2×3 matrix is:', o:['3×2','2×3','3×3'], w:'Rows and columns swap.'},
+  {t:"To multiply A × B, the columns of A must equal the rows of B.", q:'Can a 2×3 matrix multiply a 3×4?', o:['Yes, giving 2×4','No'], w:'3 matches 3, and the result is 2×4.'}
+ ],
+ [
+  {t:"Passing an array to a function hands over where it lives, so the function can change it.", q:"If f sets a[0] = 0, does the caller's array change?", o:['Yes','No'], w:'Arrays are not copied; f works on the original.'},
+  {t:"A string is a char array that ends with a hidden `'\\0'`.", q:'How many chars does "cat" need?', o:['4','3','5'], w:'c, a, t, plus the \\0.'},
+  {t:"Print a whole string with `%s`.", c:R`char name[] = "Ren";
+printf("Hi %s", name);`, q:'What prints?', o:['Hi Ren','Hi %s','Hi name'], w:'%s prints the characters up to the \\0.', run:1},
+  {t:"You can change one letter at a time.", c:R`char w[] = "cat";
+w[0] = 'b';
+printf("%s", w);`, q:'What prints?', o:['bat','cat','bcat'], w:'Index 0 changed from c to b.', run:1}
+ ],
+ [
+  {t:"`strlen` counts the letters, not the \\0.", c:R`int n = strlen("ninja");
+printf("%d", n);`, q:'What prints?', o:['5','6','4'], w:'n-i-n-j-a is 5 letters.', run:1},
+  {t:"`strcpy(dst, src)` copies src into dst. You cannot copy strings with =.", q:'Copy "hi" into s:', o:['strcpy(s, "hi");','s = "hi";','strcpy("hi", s);'], w:'Destination first, then source.'},
+  {t:"`strcat(dst, src)` joins src onto the end of dst.", c:R`char s[20] = "sun";
+strcat(s, "set");
+printf("%s", s);`, q:'What prints?', o:['sunset','setsun','sun'], w:'"set" is added to the end.', run:1},
+  {t:"`strcmp(a, b)` gives 0 when the strings are equal.", c:R`if (strcmp("ok", "ok") == 0)
+    printf("same");
+else
+    printf("diff");`, q:'What prints?', o:['same','diff'], w:'Equal strings give 0.', run:1}
+ ],
+ [
+  {t:"Every variable lives at an address in memory. `&x` gives that address."},
+  {t:"A pointer is a variable that stores an address: `int *p = &x;`.", q:'After p = &x, p holds:', o:['The address of x','The value of x','A copy of x'], w:'& gives the address.'},
+  {t:"`*p` follows the address to the value stored there.", c:R`int x = 4;
+int *p = &x;
+printf("%d", *p);`, q:'What prints?', o:['4','An address','0'], w:'*p reads x.', run:1},
+  {t:"Writing through `*p` changes the original variable.", c:R`int x = 4;
+int *p = &x;
+*p = 10;
+printf("%d", x);`, q:'What prints?', o:['10','4'], w:'*p is x, so x becomes 10.', run:1},
+  {t:"A pointer that was never set points at random memory. Always point it at a real variable before using it."}
+ ],
+ [
+  {t:"An array name works like a pointer to its first element.", c:R`int a[3] = {7, 8, 9};
+int *p = a;
+printf("%d", *p);`, q:'What prints?', o:['7','8','9'], w:'p points at a[0].', run:1},
+  {t:"`p + 1` moves to the next element, not the next byte.", c:R`int a[3] = {7, 8, 9};
+int *p = a;
+printf("%d", *(p + 2));`, q:'What prints?', o:['9','8','7'], w:'Two elements forward is a[2].', run:1},
+  {t:"So `a[i]` and `*(a + i)` mean the same thing.", q:'*(a + 1) is the same as:', o:['a[1]','a + 1','&a[1]'], w:'Move 1 forward, then read.'},
+  {t:"A pointer to a pointer stores the address of a pointer: `int **pp = &p;`. `**pp` goes two steps to the value.", c:R`int x = 3;
+int *p = &x;
+int **pp = &p;
+printf("%d", **pp);`, q:'What prints?', o:['3','An address'], w:'pp → p → x.', run:1}
+ ],
+ [
+  {t:"A struct bundles related data into one new type.", c:R`struct Student {
+    int roll;
+    float cgpa;
+};`, q:'How many fields does Student have?', o:['2','1','3'], w:'roll and cgpa.'},
+  {t:"Reach a field with a dot.", c:R`struct Student s = {12, 8.5};
+printf("%d", s.roll);`, q:'What prints?', o:['12','8.5','12 8.5'], w:'s.roll is 12.'},
+  {t:"With a pointer to a struct, use the arrow `->`.", q:'p points to s. Which reads roll?', o:['p->roll','p.roll','*p->roll'], w:'p->roll is short for (*p).roll.'},
+  {t:"An array of structs holds many records.", q:'struct Student cls[30]; holds:', o:['30 students','30 fields','1 student'], w:'Each element is a whole Student.'},
+  {t:"A struct can contain another struct, like a joining date inside an employee: `e.join.day`."}
+ ]
+],
+[
+ [
+  {t:"C++ was made by Bjarne Stroustrup as \"C with Classes\". Almost all C code still works in C++."},
+  {t:"`cout <<` prints and `cin >>` reads. No format specifiers needed.", c:R`int n = 7;
+cout << "n is " << n;`, q:'What prints?', o:['n is 7','n is n','n is %d'], w:'<< sends each piece to the screen in order.', run:1},
+  {t:"OOP rests on four ideas: encapsulation, abstraction, inheritance and polymorphism.", q:'Hiding data inside a class is:', o:['Encapsulation','Inheritance','Polymorphism'], w:'Encapsulation bundles the data and hides it.'},
+  {t:"A namespace groups names, and `::` picks from one. `std::cout` means the cout from std.", c:R`namespace A { int v = 1; }
+namespace B { int v = 2; }`, q:'Which one is 2?', o:['B::v','A::v','v'], w:':: chooses the namespace.'},
+  {t:"`::x` on its own means the global x, even when a local x hides it."}
+ ],
+ [
+  {t:"A reference is a second name for the same variable.", c:R`int x = 1;
+int &r = x;
+r = 9;
+cout << x;`, q:'What prints?', o:['9','1'], w:'r and x are the same box.', run:1},
+  {t:"Pass by reference to let a function change your variable without pointers.", q:'void up(int &n) { n++; } called on a = 3 makes a:', o:['4','3'], w:'n is a itself.'},
+  {t:"Function overloading: the same name with different parameters.", c:R`int area(int s) { return s * s; }
+int area(int l, int b) { return l * b; }`, q:'area(2, 5) = ?', o:['10','4','25'], w:'Two arguments pick the second version.'},
+  {t:"`inline` asks the compiler to paste a small function where it is called. `const` makes a value read-only."}
+ ],
+ [
+  {t:"A class is a blueprint; objects are things built from it.", c:R`class Dog {
+public:
+    void bark() { cout << "woof"; }
+};
+Dog d;
+d.bark();`, q:'What prints?', o:['woof','Dog','bark'], w:'d.bark() runs the member function.', run:1},
+  {t:"Members are `private` unless you write `public`. Private members can only be used inside the class.", q:'In a class, members are by default:', o:['private','public'], w:'class defaults to private.'},
+  {t:"`protected` is like private, except that derived classes can use it too."},
+  {t:"Define a member function outside the class with `ClassName::`.", q:'Which defines bark outside Dog?', o:['void Dog::bark() { }','void bark::Dog() { }','void Dog.bark() { }'], w:'Class name, ::, then the function name.'}
+ ],
+ [
+  {t:"A constructor has the class's name and no return type. It runs by itself when an object is created.", c:R`class Lamp {
+public:
+    Lamp() { cout << "on"; }
+};
+Lamp l;`, q:'What prints?', o:['on','Nothing','Lamp'], w:'Creating l runs the constructor.', run:1},
+  {t:"A parameterized constructor takes values, like `Box b(5);`. A copy constructor builds a new object from an existing one, like `Box c = b;`."},
+  {t:"A destructor `~Lamp()` runs when the object is destroyed.", q:'Objects a, b and c are created in that order. Which is destroyed first?', o:['c','a','b'], w:'Destruction happens in reverse order.'}
+ ],
+ [
+  {t:"A `static` member is shared by every object; there is only one copy.", q:'5 objects each do count++ on a static count that starts at 0. count is now:', o:['5','1'], w:'They all share the same count.'},
+  {t:"A `friend` function is not a member, but it is allowed to read private members."},
+  {t:"`this` points to the object the function was called on.", c:R`void setAge(int age) {
+    this->age = age;
+}`, q:'this->age means:', o:['The member age','The parameter age'], w:'this-> reaches the member.'}
+ ],
+ [
+  {t:"You can teach operators to work on your own classes, like adding two points with `+`."},
+  {t:"Inside, `a + b` becomes `a.operator+(b)`.", c:R`Point operator+(Point o) {
+    return Point(x + o.x, y + o.y);
+}`, q:'(1, 2) + (3, 4) = ?', o:['(4, 6)','(3, 8)','(1, 2)'], w:'x: 1 + 3, y: 2 + 4.'},
+  {t:"Unary operators like `-a` or `++a` work on just one object.", q:'Which is unary?', o:['-a','a - b','a + b'], w:'It has one operand.'},
+  {t:"Rules: you cannot invent new operators or change their precedence, and a few, like `::` and `sizeof`, cannot be overloaded at all."},
+  {t:"Type conversion: `operator int()` lets your object turn into an int."}
+ ],
+ [
+  {t:"Inheritance lets one class reuse another: `class Dog : public Animal`. Dog gets Animal's members.", q:'Animal has eat(). Can a Dog object call eat()?', o:['Yes','No'], w:'Dog inherits eat from Animal.'},
+  {t:"Single: one parent. Multiple: two or more parents. Multilevel: a chain like A → B → C.", q:'class C : public A, public B is:', o:['Multiple','Multilevel','Single'], w:'Two parents at once.'},
+  {t:"Hierarchical: one parent with many children. Hybrid: a mix of types.", q:'Car, Bike and Bus all inherit Vehicle. This is:', o:['Hierarchical','Multilevel'], w:'One parent, many children.'},
+  {t:"A parent's private members stay hidden from the child. Protected ones are shared."}
+ ],
+ [
+  {t:"Creating a child object builds the parent part first.", c:R`class A { public: A() { cout << "A"; } };
+class B : public A { public: B() { cout << "B"; } };
+B obj;`, q:'What prints?', o:['AB','BA','B'], w:'Parent constructor first, then the child.', run:1},
+  {t:"Destructors run the other way round: child first, then parent."},
+  {t:"Overriding: a child redefines a parent's function. Mark it `virtual` in the parent so a parent pointer calls the child's version."},
+  {t:"The diamond: B and C both inherit A, and D inherits both. Virtual inheritance gives D one shared A.", q:'Without virtual, how many copies of A does D get?', o:['2','1'], w:'One through B and one through C.'}
+ ]
+]
+];
+/*LEND*/
+
+/* ---------- story ---------- */
+const CH = {
+  ren:{n:'Ren', p:{skin:'#f1c7a1', hair:'#1b1b22', style:'topknot', robe:'#34406b', band:'#d6362a'}},
+  ume:{n:'Sensei Ume', p:{skin:'#e8bf9b', hair:'#eeeae2', style:'bun', robe:'#4f7a4a', cheeks:1}},
+  take:{n:'Sensei Take', p:{skin:'#e9b98f', hair:'#222026', style:'topknot', robe:'#2f6f8a'}},
+  kai:{n:'Captain Kai', p:{skin:'#d9a27a', hair:'#6b3b26', style:'short', robe:'#b8322a', hat:1}},
+  hana:{n:'Architect Hana', p:{skin:'#f3cfb0', hair:'#2a1d33', style:'long', robe:'#6d3f8c', pin:1}},
+  kuro:{n:'Lord Kuromaru', p:{skin:'#c9a07f', hair:'#111', style:'none', robe:'#1c1c22', armor:1}},
+  nar:{n:''}
+};
+const PROLOGUE = [
+  ['nar','Long ago, the Great Scroll held every program the land needed. Rice mills turned, lanterns lit, ships found their port.'],
+  ['nar','Then Lord Kuromaru, the Segfault Shogun, tore it into four pieces. Wherever a shred fell, broken code woke up as oni.'],
+  ['kuro','Without the Scroll, every machine in this land answers to me.'],
+  ['ren','Not while I can hold a brush. I will learn the old language and win back every piece.']
+];
+const STORY = [
+ {place:'Hajime Village', sub:'Sensei Ume teaches the fundamentals of C', s:'ume', sky:['#f6a07a','#fde2c4'], hills:['#c96b5b','#9c4a4a','#5e2f3a'], motif:'torii',
+  intro:[['ume','So you are the ronin who wants to fight oni with code? Hah. You cannot even say hello yet.'],['ren','Then teach me, Sensei Ume.'],['ume','The first piece of the Scroll lies under this village. Every oni you purify brings it closer. We begin with C, the language the Scroll was written in.']],
+  ch:[
+   {foe:'Semicolon Imp', pre:[['ume','An imp is eating the semicolons off the shrine notices. First, learn where C came from and how a program is born.']], post:'Your first oni. The shrine notices read clearly again.'},
+   {foe:'Truncating Kappa', pre:[['ren','Sensei, the rice ledger says each family gets 2 bags, but we promised 2.5!'],['ume','A truncating kappa, chopping the decimals off. Every type holds different values, child. Learn them.']], post:'The ledger keeps its decimals again. Every type has its purpose.'},
+   {foe:'Format Tengu', pre:[['ume','The tengu on the bridge garbles every sign the merchants print. Fix their format strings.']], post:'The merchants can read their own signs again.'},
+   {foe:'Increment Twins', pre:[['ume','Two oni: one adds before you look, the other after. Watch them closely.']], post:'x++ or ++x. You will never mix them up now.'},
+   {foe:'Bit-flip Kitsune', pre:[['ume','A fox spirit flips the bits in the lantern signals. Think in ones and zeros.']], post:'The lanterns blink in the right order again.'},
+   {foe:'Crossroads Oni', pre:[['ren','The road splits three ways and every signpost says something different.'],['ume','if, else and switch. Choose the right branch.']], post:'Every traveller takes the right road now.'},
+   {foe:'Endless Wheel', pre:[['ume','The water wheel spins forever and floods the paddies. Make it stop at the right count.']], post:'The wheel turns exactly as many times as it should.'}
+  ],
+  boss:{foe:'General Garbage Value', pre:[['foe','Uninitialised! Unpredictable! I am General Garbage Value!'],['ren','Then I will initialise you to zero.']], post:[['ume','The first piece of the Scroll! Take it to the bamboo forest of Kansū. Sensei Take waits there.'],['ren','Thank you, Sensei. I will not forget my semicolons.']]}},
+ {place:'Kansū Bamboo Forest', sub:'Sensei Take teaches functions, recursion and arrays', s:'take', sky:['#bfe3b4','#eef7dc'], hills:['#86b77f','#4f8a55','#2d5a3a'], motif:'bamboo',
+  intro:[['take','Kansū means function. In this forest every path is a small task you can call again and again.'],['ren','Like a technique I can use whenever I need it?'],['take','Exactly. Name it once, call it many times.']],
+  ch:[
+   {foe:'Prototype Phantom', pre:[['take','A phantom calls paths it never declared. Learn prototypes, definitions and return values.']], post:'Every path in the forest leads somewhere and returns.'},
+   {foe:'Mirror Oni', pre:[['take','The mirror oni only ever changes copies of you. To change the real thing, you need its address.']], post:'Copies will not fool you again.'},
+   {foe:'Kodama Echo', pre:[['take','Shout into the bamboo and the kodama answers, smaller each time. Without a base case it would echo forever.']], post:'The echo ends exactly where it should.'},
+   {foe:'Forgetful Tanuki', pre:[['take','A tanuki forgets everything when it leaves a room, except what it keeps static.']], post:'auto, static, extern, register. The tanuki remembers now.'},
+   {foe:'Sixth Lantern Oni', pre:[['take','Five lanterns hang in a row, numbered zero to four. An oni keeps reaching for a sixth.']], post:'Index zero to n − 1. Never beyond.'}
+  ],
+  boss:{foe:'The Endless Echo', pre:[['foe','I call myself… I call myself… I call myself…'],['take','It has no base case. Give it one, Ren.']], post:[['take','The second piece. Sail to the port of Yubisashi; Captain Kai knows every address in the harbour.'],['ren','To the sea, then.']]}},
+ {place:'Port of Yubisashi', sub:'Captain Kai teaches arrays, strings, pointers and structures', s:'kai', sky:['#8fd0e8','#e3f4f8'], hills:['#6aaac6','#3a7898','#22506b'], motif:'sea',
+  intro:[['kai','Yubisashi means pointing. Every ship here has a berth number, an address. Know the address and you can reach any ship.'],['ren','And if the address is wrong?'],['kai','Then you sink. Welcome to pointers.']],
+  ch:[
+   {foe:'Grid Crab', pre:[['kai','The cargo grid is a mess of swapped rows and columns. Learn your matrices.']], post:'Every crate sits in its proper row and column.'},
+   {foe:'Terminator Eel', pre:[['kai','An eel bit the \\0 off the end of every name in the harbour. Strings need their terminator.']], post:'Every name ends where it should.'},
+   {foe:'Clumsy Scribe Oni', pre:[['kai','The harbour scribe copies, joins and compares names, badly. Teach him string.h.']], post:'strlen, strcpy, strcat, strcmp. The logbook is clean.'},
+   {foe:'Wild Pointer Ghost', pre:[['kai','A ghost ship points at no berth at all. Learn & and *.']], post:'Every ship points at a real berth again.'},
+   {foe:'Drifting Oni', pre:[['kai','It drifts from berth to berth, one element at a time. Count its steps.']], post:'p + 1 is one ship over, not one plank.'},
+   {foe:'Cargo Golem', pre:[['kai','A golem made of loose cargo. Bind its parts into structures.']], post:'Name, quantity, date: one struct holds them all.'}
+  ],
+  boss:{foe:'Dangling Kage', pre:[['foe','I point to memory that is already gone. Follow me into the dark!'],['ren','Not without a valid address.']], post:[['kai','The third piece! The last one is in Shiro Castle, where Kuromaru waits. Architect Hana will get you inside.'],['ren','Then I go to the castle.']]}},
+ {place:'Shiro Castle', sub:'Architect Hana teaches C++ and object-oriented programming', s:'hana', sky:['#5a2f5e','#e07a5f'], hills:['#5a3160','#3b1c45','#22102c'], motif:'castle',
+  intro:[['hana','Shiro was built from blueprints. C++ calls them classes, and every room is an object made from one.'],['ren','So C++ is C with more?'],['hana','C with classes, first built by Bjarne Stroustrup. Learn it and you can walk through Kuromaru\'s walls.']],
+  ch:[
+   {foe:'Namespace Gatekeeper', pre:[['hana','The gatekeeper always asks which x you mean. Learn cout, cin and the :: operator.']], post:'The gate opens for those who name things precisely.'},
+   {foe:'Alias Oni', pre:[['hana','This oni goes by many names, all of them references to the same body.']], post:'One object, many names, no confusion.'},
+   {foe:'Private Guard', pre:[['hana','The guards keep their data behind private doors. Learn who may enter.']], post:'public, private, protected. You know every door.'},
+   {foe:'Builder Oni', pre:[['hana','Something builds and destroys rooms in the wrong order. Constructors and destructors, Ren.']], post:'Built in order, torn down in reverse.'},
+   {foe:'Shared Shadow', pre:[['hana','One shadow shared by every soldier: a static member. And a friend who knows their secrets.']], post:'this, static, friend. The garrison is yours.'},
+   {foe:'Shapeshifter Oni', pre:[['hana','It makes + mean whatever it likes. Overload operators with care.']], post:'Now + means exactly what you say it means.'},
+   {foe:'Clan Elder Oni', pre:[['hana','A clan of oni passes its powers down the family line. Learn inheritance.']], post:'Single, multiple, multilevel. Every bloodline traced.'},
+   {foe:'Diamond Oni', pre:[['hana','Kuromaru\'s last guard reaches one ancestor by two paths. Use virtual.']], post:'The throne room is open. Kuromaru is waiting.'}
+  ],
+  boss:{foe:'Lord Kuromaru', who:'kuro', pre:[['kuro','So the ronin learned to code. The last piece of the Scroll is mine, and so is this castle.'],['ren','Then I will compile you out of it.']], post:[['kuro','Impossible… my code… compiles?'],['hana','The fourth piece! The Great Scroll is whole again.']]}}
+];
+const ENDING = [
+  ['nar','The four pieces glowed and joined. Mills turned, lanterns lit, and the ships found their port.'],
+  ['ume','You arrived unable to print hello.'],
+  ['kai','Now you can point at anything you like.'],
+  ['ren','And there is still so much code to write.'],
+  ['nar','The end. Replay any chapter to earn all three stars.']
+];
+
+/* ---------- drawing ---------- */
+const hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 100003; return h; };
+function person(o) {
+  const sk = o.skin, h = o.hair;
+  let back = '', hair = '', extra = '';
+  if (o.style === 'long') back = '<path d="M34 56 Q30 110 40 128 H80 Q90 110 86 56Z" fill="' + h + '"/>';
+  if (o.style === 'topknot') hair = '<path d="M35 62 Q33 30 60 31 Q87 30 85 62 Q80 45 60 44 Q40 45 35 62Z" fill="' + h + '"/><ellipse cx="60" cy="27" rx="8" ry="6" fill="' + h + '"/><rect x="55" y="31" width="10" height="4" rx="1" fill="#c9a24a"/>';
+  if (o.style === 'bun') hair = '<path d="M35 62 Q33 30 60 31 Q87 30 85 62 Q80 44 60 43 Q40 44 35 62Z" fill="' + h + '"/><circle cx="60" cy="27" r="11" fill="' + h + '"/><path d="M50 24 L70 30" stroke="#7a5a3a" stroke-width="2.5"/>';
+  if (o.style === 'short') hair = '<path d="M35 64 Q32 30 60 31 Q88 30 85 64 L80 52 L70 48 L60 52 L50 48 L40 52Z" fill="' + h + '"/>';
+  if (o.style === 'long') hair = '<path d="M35 64 Q33 30 60 31 Q87 30 85 64 Q78 42 60 44 Q44 44 35 64Z" fill="' + h + '"/>';
+  if (o.band) extra += '<path d="M36 49 Q60 42 84 49 L84 54 Q60 47 36 54Z" fill="' + o.band + '"/><path d="M84 50 l14 6 l-3 4 l-12-4z" fill="' + o.band + '"/>';
+  if (o.pin) extra += '<path d="M76 36 l12-10" stroke="#e8c15a" stroke-width="3" stroke-linecap="round"/><circle cx="89" cy="25" r="4" fill="#d6362a"/>';
+  if (o.hat) extra += '<path d="M16 50 L60 20 L104 50 Q60 44 16 50Z" fill="#d9b26a" stroke="#8a6a32" stroke-width="2"/><path d="M60 20 L104 50 Q82 46 60 46Z" fill="rgba(0,0,0,.15)"/>';
+  if (o.armor) {
+    hair = '<path d="M30 60 Q30 26 60 26 Q90 26 90 60 L84 52 Q60 40 36 52Z" fill="#26262e"/><path d="M38 24 Q60 -6 82 24 Q60 10 38 24Z" fill="#c9a13b"/>';
+    extra += '<path d="M42 72 Q60 92 78 72 L76 84 Q60 98 44 84Z" fill="#6e1a1a"/><path d="M10 112 Q24 96 44 100 L40 124Z M110 112 Q96 96 76 100 L80 124Z" fill="#33333d"/>';
+  }
+  const eye = o.armor ? '#ff4b3a' : '#1d1a16';
+  return '<svg viewBox="0 0 120 140" aria-hidden="true">' + back +
+    '<path d="M12 140 Q16 100 60 96 Q104 100 108 140Z" fill="' + o.robe + '"/><path d="M60 96 Q104 100 108 140 H60Z" fill="rgba(0,0,0,.2)"/>' +
+    '<path d="M44 99 L60 126 L76 99" stroke="#f4ecdc" stroke-width="5" fill="none"/>' +
+    '<rect x="52" y="80" width="16" height="20" fill="' + sk + '"/><rect x="60" y="80" width="8" height="20" fill="rgba(0,0,0,.12)"/>' +
+    '<ellipse cx="60" cy="63" rx="24" ry="27" fill="' + sk + '"/><path d="M60 36 A24 27 0 0 1 60 90 Q78 63 60 36Z" fill="rgba(0,0,0,.08)"/>' +
+    hair +
+    '<ellipse cx="50" cy="65" rx="2.6" ry="3.4" fill="' + eye + '"/><ellipse cx="70" cy="65" rx="2.6" ry="3.4" fill="' + eye + '"/>' +
+    '<path d="M45 57 l9 -1 M66 56 l9 1" stroke="' + (o.armor ? '#111' : h) + '" stroke-width="2.2" stroke-linecap="round"/>' +
+    (o.cheeks ? '<circle cx="45" cy="74" r="4" fill="#e88" opacity=".5"/><circle cx="75" cy="74" r="4" fill="#e88" opacity=".5"/>' : '') +
+    (o.armor ? '' : '<path d="M54 78 q6 4 12 0" stroke="#7a3b2e" stroke-width="2" fill="none" stroke-linecap="round"/>') +
+    extra + '</svg>';
+}
+function oni(name, boss) {
+  const hs = hash(name), hues = ['#d94b3b', '#3f7fd9', '#8c4fd1', '#2f9e74', '#e08a2a', '#c43c7a'];
+  const col = hues[hs % hues.length], one = hs % 5 === 0;
+  const eyes = one ? '<ellipse cx="60" cy="66" rx="11" ry="9" fill="#ffe14d"/><circle cx="60" cy="67" r="4.5" fill="#111"/>'
+    : '<ellipse cx="46" cy="66" rx="8" ry="6.5" fill="#ffe14d"/><ellipse cx="74" cy="66" rx="8" ry="6.5" fill="#ffe14d"/><circle cx="47" cy="67" r="3.4" fill="#111"/><circle cx="73" cy="67" r="3.4" fill="#111"/>';
+  return '<svg viewBox="0 0 120 140" aria-hidden="true">' +
+    '<path d="M14 140 Q18 104 60 100 Q102 104 106 140Z" fill="#2a2430"/><path d="M60 100 Q102 104 106 140 H60Z" fill="rgba(0,0,0,.25)"/>' +
+    (boss ? '<path d="M18 108 Q30 92 46 100 L40 126Z M102 108 Q90 92 74 100 L80 126Z" fill="#c9a13b"/>' : '') +
+    '<path d="M30 46 L22 ' + (boss ? 8 : 18) + ' L44 38Z M90 46 L98 ' + (boss ? 8 : 18) + ' L76 38Z" fill="#f4ecdc" stroke="#1d1a16" stroke-width="2"/>' +
+    '<circle cx="60" cy="70" r="38" fill="' + col + '" stroke="#1d1a16" stroke-width="3"/><path d="M60 32 A38 38 0 0 1 60 108 Q86 70 60 32Z" fill="rgba(0,0,0,.18)"/>' +
+    '<path d="M36 54 l18 6 M84 54 l-18 6" stroke="#1d1a16" stroke-width="4" stroke-linecap="round"/>' + eyes +
+    '<path d="M40 86 Q60 100 80 86 Q60 92 40 86Z" fill="#1d1a16"/><path d="M46 88 l4 8 l4 -7Z M74 88 l-4 8 l-4 -7Z" fill="#fff"/></svg>';
+}
+function scene(P) {
+  const id = 'g' + hash(P.place);
+  const [a, b, c] = P.hills;
+  let motif = '';
+  if (P.motif === 'torii') motif = '<g transform="translate(560 120)"><rect x="10" y="20" width="12" height="120" fill="#c42f24"/><rect x="98" y="20" width="12" height="120" fill="#c42f24"/><path d="M-14 8 Q60 -6 134 8 L130 20 Q60 8 -10 20Z" fill="#c42f24"/><rect x="0" y="34" width="120" height="9" fill="#a8261d"/><rect x="22" y="20" width="6" height="120" fill="rgba(0,0,0,.2)"/></g>';
+  if (P.motif === 'bamboo') { for (let i = 0; i < 9; i++) { const x = 40 + i * 92 + (i % 2) * 20, w = 12 + (i % 3) * 3; motif += '<rect x="' + x + '" y="0" width="' + w + '" height="300" fill="' + (i % 2 ? '#3f7d3a' : '#4f9447') + '"/>' + [60, 140, 220].map(y => '<rect x="' + (x - 1) + '" y="' + (y + i * 7) + '" width="' + (w + 2) + '" height="4" fill="#2c5c29"/>').join('') + '<path d="M' + (x + w) + ' ' + (90 + i * 9) + ' q26 -10 40 4 q-24 -2 -40 0Z" fill="#5aa64f"/>'; } }
+  if (P.motif === 'sea') motif = '<rect x="0" y="210" width="800" height="90" fill="#1d4e7a"/>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => '<path d="M' + (i * 110 - 20) + ' 226 q25 -14 50 0 q25 14 50 0" stroke="#8fd0e8" stroke-width="3" fill="none" opacity=".7"/>').join('') +
+    '<g transform="translate(520 150)"><path d="M0 52 H150 L130 76 H18Z" fill="#6b3b26"/><rect x="70" y="0" width="5" height="54" fill="#4a2a1a"/><path d="M75 4 Q118 26 75 50Z" fill="#f4ecdc"/></g>';
+  if (P.motif === 'castle') motif = '<g transform="translate(520 60)" fill="#140a18"><rect x="40" y="150" width="140" height="90"/><path d="M20 152 H200 L176 128 H44Z"/><rect x="60" y="92" width="100" height="40"/><path d="M40 96 H180 L156 72 H64Z"/><rect x="80" y="44" width="60" height="30"/><path d="M64 48 H156 L134 22 H86Z"/></g><rect x="602" y="200" width="10" height="14" fill="#ffd27a"/><rect x="640" y="160" width="8" height="12" fill="#ffd27a"/>';
+  const night = P.motif === 'castle';
+  return '<svg class="bg" viewBox="0 0 800 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + P.sky[0] + '"/><stop offset="1" stop-color="' + P.sky[1] + '"/></linearGradient></defs>' +
+    '<rect width="800" height="300" fill="url(#' + id + ')"/>' +
+    '<circle cx="' + (night ? 180 : 620) + '" cy="80" r="' + (night ? 34 : 46) + '" fill="' + (night ? '#ffe9d6' : '#fff7e6') + '" opacity=".95"/>' +
+    '<path d="M0 190 L110 110 L190 160 L300 80 L420 170 L520 120 L640 180 L800 100 V300 H0Z" fill="' + a + '"/>' +
+    '<path d="M0 230 L140 160 L260 210 L380 150 L520 220 L660 170 L800 220 V300 H0Z" fill="' + b + '"/>' +
+    motif +
+    '<path d="M0 270 Q200 248 400 262 T800 256 V300 H0Z" fill="' + c + '"/></svg>';
+}
+
+/* ---------- engine ---------- */
+const KEY = 'code-ronin-v1';
+const KIND = {m:'Concept check', o:'Predict the output', f:'Fill the blank', b:'Fix the bug'};
+let save = {stars:{}, xp:0, seen:{}};
+let run = null;
+const app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rich = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const norm = s => s.replace(/\s+/g, '').replace(/;$/, '');
+const KW = 'int|char|float|double|void|return|if|else|for|while|do|switch|case|break|continue|default|goto|struct|const|static|extern|register|unsigned|signed|short|long|sizeof|class|public|private|protected|virtual|friend|inline|namespace|using|operator|this|new|delete|auto|bool|true|false|std|cout|cin|cerr|endl';
+const TOK = new RegExp('(\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/)|("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')|(#\\s*\\w+(?:\\s*<[^>]*>)?)|\\b(' + KW + ')\\b|\\b(0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?f?)\\b', 'g');
+function hl(src) {
+  let out = '', last = 0, m;
+  TOK.lastIndex = 0;
+  while ((m = TOK.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    out += '<span class="' + (m[1] ? 'c' : m[2] ? 's' : m[3] ? 'p' : m[4] ? 'k' : 'n') + '">' + esc(m[0]) + '</span>';
+    last = TOK.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+const star = on => '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z" fill="' + (on ? '#e8b923' : 'rgba(29,26,22,.15)') + '" stroke="#1d1a16" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+const heart = on => '<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 5.8-8 11-8 11z" fill="' + (on ? '#ff5a45' : 'transparent') + '" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+
+const chapters = () => STORY.flatMap((P, pi) => P.ch.map((c, li) => ({id: pi + '-' + li, pi, li, name: MODS[pi].lv[li].n})).concat([{id: pi + '-b', pi, li: 'b', name: P.boss.foe}]));
+const nextCh = () => chapters().find(c => !save.stars[c.id]) || null;
+const art = (who, foe) => who === 'foe' ? oni(foe.name, foe.boss) : person(CH[who].p);
+
+function stage(P, left, right, active, extra) {
+  const side = w => w === 'nar' ? '' : w;
+  return '<div class="stage" id="stage">' + scene(P) +
+    (left ? '<div class="who l' + (active && active !== left ? ' dim' : '') + '">' + art(left, run && run.foe) + '</div>' : '') +
+    (right ? '<div class="who r' + (active && active !== right && side(active) ? ' dim' : '') + '">' + art(right, run && run.foe) + '</div>' : '') +
+    (extra || '') + '</div>';
+}
+
+// lines: [who, text] or ['scroll', title, text]; right = who stands opposite Ren
+function talk(P, lines, right, then) {
+  let i = 0;
+  const show = () => {
+    const ln = lines[i];
+    if (ln[0] === 'scroll') {
+      app.innerHTML = stage(P, 'ren', right, right) + '<div class="paper scroll"><p class="kind">Scroll of ' + esc(P.place) + '</p><h2>' + esc(ln[1]) + '</h2><p>' + rich(ln[2]) + '</p><div class="row"><button class="btn" id="adv">I understand. Begin the duel</button></div></div>';
+    } else {
+      const who = ln[0], nm = who === 'foe' ? run.foe.name : CH[who].n;
+      app.innerHTML = stage(P, 'ren', right, who) + '<div class="paper say' + (who === 'nar' ? ' nar' : '') + '" id="box">' + (nm ? '<span class="tag">' + esc(nm) + '</span>' : '') + '<p>' + rich(ln[1]) + '</p><div class="row"><button class="btn" id="adv">' + (i < lines.length - 1 ? 'Next ▸' : 'Continue ▸') + '</button><button class="btn ghost" id="skip">Skip scene</button><button class="linkish" id="home">Journey map</button></div></div>';
+      document.getElementById('box').onclick = e => { if (e.target.tagName !== 'BUTTON') adv(); };
+      document.getElementById('skip').onclick = () => { i = lines.length; adv(); };
+      document.getElementById('home').onclick = mapView;
+    }
+    const a = document.getElementById('adv'); a.onclick = adv; a.focus({preventScroll: true});
+  };
+  const adv = () => { i++; i < lines.length ? show() : then(); };
+  show();
+}
+
+function mapView() {
+  run = null;
+  const all = chapters(), next = nextCh();
+  const got = all.reduce((s, c) => s + (save.stars[c.id] || 0), 0);
+  const pieces = STORY.filter((P, pi) => save.stars[pi + '-b']).length;
+  const title = {place:'title', sky:['#2a2350','#c0566a'], hills:['#4a2c5e','#2e1a40','#150c22'], motif:'castle'};
+  app.innerHTML = '<div class="top"><div><h1>Code Ronin</h1><p>A ronin learns C and C++ to restore the Great Scroll.</p></div><div class="row"><span class="chip">Scroll pieces ' + pieces + ' / 4</span><span class="chip">★ ' + got + ' / ' + all.length * 3 + '</span><span class="chip">' + save.xp + ' XP</span></div></div>' +
+    '<div class="stage">' + scene(title) + '<div class="who l">' + person(CH.ren.p) + '</div><div class="who r">' + person(CH.kuro.p) + '</div><div class="title-ov">' +
+    (next ? '<button class="btn" id="cont">' + (got ? 'Continue: ' + esc(next.name) : 'Begin the journey') + '</button>' : '<button class="btn" id="end">Watch the ending again</button>') +
+    '<button class="btn ghost" id="pro">Prologue</button></div></div>' +
+    STORY.map((P, pi) => '<section class="prov"><div class="band">' + scene(P).replace('xMidYMax', 'xMidYMid') + '</div><div class="in"><h2>' + (pi + 1) + '. ' + esc(P.place) + '</h2><p class="sub">' + esc(P.sub) + ' · Module ' + ['I', 'II', 'III', 'IV'][pi] + '</p><div class="route">' +
+      all.filter(c => c.pi === pi).map(c => {
+        const s = save.stars[c.id] || 0, boss = c.li === 'b';
+        return '<button class="node' + (s ? ' done' : '') + (boss ? ' boss' : '') + (next && next.id === c.id ? ' next' : '') + '" data-go="' + c.id + '" aria-label="' + esc(c.name) + ', ' + s + ' stars"><span class="dot">' + (boss ? '鬼' : c.li + 1) + '</span><span class="stars">' + [0, 1, 2].map(i => star(i < s)).join('') + '</span><span class="nm">' + esc(c.name) + '</span></button>';
+      }).join('') + '</div></div></section>').join('') +
+    '<p class="foot">An original story. Progress is saved in this browser only. Output questions assume a typical 64-bit PC compiler (32-bit int). Keys 1–4 answer, Enter continues. <button class="linkish" id="reset">Reset progress</button></p>';
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => play(b.dataset.go));
+  const pro = () => { run = null; talk(title, PROLOGUE, 'kuro', () => { save.seen.pro = 1; persist(); next ? play(next.id) : mapView(); }); };
+  document.getElementById('pro').onclick = () => { run = null; talk(title, PROLOGUE, 'kuro', mapView); };
+  const c = document.getElementById('cont'); if (c) c.onclick = () => save.seen.pro ? play(next.id) : pro();
+  const e = document.getElementById('end'); if (e) e.onclick = () => talk(STORY[3], ENDING, 'hana', mapView);
+  const r = document.getElementById('reset');
+  r.onclick = () => { if (r.dataset.sure) { save = {stars:{}, xp:0, seen:{}}; persist(); mapView(); } else { r.dataset.sure = 1; r.textContent = 'Click again to erase all progress'; } };
+  window.scrollTo(0, 0);
+}
+
+function play(id) {
+  const [ps, li] = id.split('-'), pi = +ps, P = STORY[pi], M = MODS[pi], boss = li === 'b';
+  const ch = boss ? P.boss : P.ch[+li];
+  const qs = boss ? shuffle(M.lv.flatMap(l => l.qs)).slice(0, 8) : shuffle(M.lv[+li].qs);
+  run = {id, pi, boss, foe: {name: ch.foe, boss, who: ch.who}, lesson: boss ? null : M.lv[+li], qs: qs.map(q => ({...q, opts: q.o ? shuffle(q.o) : null})), i: 0, hearts: 3, res: [], missed: []};
+  const steps = [];
+  if (!save.seen['p' + pi]) { steps.push(n => talk(P, P.intro, P.s, n)); save.seen['p' + pi] = 1; persist(); }
+  steps.push(n => talk(P, ch.pre, boss ? ch.who || 'foe' : P.s, n));
+  if (!boss) {
+    steps.push(n => learn(P, LESSONS[pi][+li], n));
+    steps.push(n => talk(P, [['scroll', M.lv[+li].n, M.lv[+li].l], [P.s, 'Draw your brush, Ren. Purify the ' + ch.foe + '!']], P.s, n));
+  }
+  steps.push(duel);
+  const go = i => steps[i](() => go(i + 1));
+  go(0);
+}
+
+// bite-sized lesson: one idea per beat, tap-to-answer with free retries
+function learn(P, beats, then) {
+  let k = 0;
+  const show = () => {
+    const b = beats[k], opts = b.o ? shuffle(b.o) : null;
+    app.innerHTML = stage(P, 'ren', P.s, P.s) + '<div class="paper say learn"><div class="row" style="justify-content:space-between"><span class="tag">' + esc(CH[P.s].n) + '</span><span class="beats" aria-label="Step ' + (k + 1) + ' of ' + beats.length + '">' + beats.map((_, i) => '<i class="' + (i <= k ? 'on' : '') + '"></i>').join('') + '</span></div>' +
+      '<p>' + rich(b.t) + '</p>' +
+      (b.c ? '<div class="code">' + b.c.split('\n').map((ln, i) => '<span class="ln" data-n="' + (i + 1) + '">' + (hl(ln) || ' ') + '</span>').join('') + '</div>' : '') +
+      (opts ? '<p class="tryq">Try it: ' + esc(b.q) + '</p><div class="opts">' + opts.map((o, i) => '<button class="opt" data-i="' + i + '"><b>' + (i + 1) + '</b><span>' + esc(o) + '</span></button>').join('') + '</div><div id="hint"></div>' : '') +
+      '<div class="row" style="margin-top:12px">' + (opts ? '' : '<button class="btn" id="adv">' + (k < beats.length - 1 ? 'Got it ▸' : 'Ready ▸') + '</button>') + '<button class="linkish" id="skipL">Skip to the duel</button></div></div>';
+    document.getElementById('skipL').onclick = then;
+    const nextBtn = () => { const a = document.getElementById('adv'); a.onclick = () => { k++; k < beats.length ? show() : then(); }; a.focus({preventScroll: true}); };
+    if (!opts) return nextBtn();
+    app.querySelectorAll('.opt').forEach(x => x.onclick = () => {
+      const ok = opts[+x.dataset.i] === b.o[0], h = document.getElementById('hint');
+      x.disabled = true; x.classList.add(ok ? 'ok' : 'no');
+      if (!ok) { h.innerHTML = '<div class="fb no"><p>Not quite. Look again and pick another one.</p></div>'; return; }
+      app.querySelectorAll('.opt').forEach(y => y.disabled = true);
+      h.innerHTML = '<div class="fb ok"><h3>Yes!</h3><p>' + rich(b.w) + '</p><button class="btn" id="adv">' + (k < beats.length - 1 ? 'Next ▸' : 'Ready ▸') + '</button></div>';
+      nextBtn();
+    });
+  };
+  show();
+}
+
+function duel() {
+  const P = STORY[run.pi], q = run.qs[run.i];
+  const foeSide = run.foe.who || 'foe';
+  const left = run.qs.length - run.res.filter(Boolean).length;
+  const hud = '<div class="hp l"><b>Ren</b><div class="hearts">' + [0, 1, 2].map(i => heart(i < run.hearts)).join('') + '</div></div>' +
+    '<div class="hp r"><b>' + esc(run.foe.name) + '</b>Challenge ' + (run.i + 1) + ' of ' + run.qs.length + '<div class="meter"><i style="width:' + (100 * left / run.qs.length) + '%"></i></div></div><div class="slash"></div>';
+  let body = '';
+  if (q.t === 'b') body = '<div class="code">' + q.c.split('\n').map((ln, i) => '<button class="ln" data-l="' + i + '" data-n="' + (i + 1) + '">' + (hl(ln) || ' ') + '</button>').join('') + '</div>';
+  else if (q.t === 'f') {
+    const html = q.c.split('___').map(hl).join('<input id="blank" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">');
+    body = '<form id="ff"><div class="code">' + html.split('\n').map((ln, i) => '<span class="ln" data-n="' + (i + 1) + '">' + (ln || ' ') + '</span>').join('') + '</div><button class="btn">Strike</button></form>';
+  } else {
+    if (q.c) body = '<div class="code">' + q.c.split('\n').map((ln, i) => '<span class="ln" data-n="' + (i + 1) + '">' + (hl(ln) || ' ') + '</span>').join('') + '</div>';
+    body += '<div class="opts">' + q.opts.map((o, i) => '<button class="opt" data-i="' + i + '"><b>' + (i + 1) + '</b>' + (q.t === 'o' ? '<pre>' + esc(o) + '</pre>' : '<span>' + esc(o) + '</span>') + '</button>').join('') + '</div>';
+  }
+  app.innerHTML = stage(P, 'ren', foeSide, null, hud) + '<div class="paper"><p class="kind">' + KIND[q.t] + '</p><h2 class="prompt">' + esc(q.q || 'What does this print?') + '</h2>' + body + '<div id="fb"></div>' + (run.lesson ? '<details class="peek"><summary>Peek at the scroll</summary><p>' + rich(run.lesson.l) + '</p></details>' : '') + '<div class="row" style="margin-top:12px"><button class="linkish" id="flee">Retreat to the journey map</button></div></div>';
+  document.getElementById('flee').onclick = mapView;
+  if (q.t === 'b') app.querySelectorAll('button.ln').forEach(b => b.onclick = () => {
+    const ok = +b.dataset.l === q.a;
+    app.querySelectorAll('button.ln').forEach(x => x.disabled = true);
+    b.classList.add(ok ? 'ok' : 'no');
+    if (!ok) app.querySelector('button.ln[data-l="' + q.a + '"]').classList.add('ok');
+    done(ok, 'The bug is on line ' + (q.a + 1) + '.');
+  });
+  if (q.t === 'f') {
+    const inp = document.getElementById('blank');
+    inp.focus({preventScroll: true});
+    document.getElementById('ff').onsubmit = e => {
+      e.preventDefault();
+      if (!inp.value.trim() || inp.disabled) return;
+      const ok = q.a.some(a => norm(a) === norm(inp.value));
+      inp.disabled = true; inp.classList.add(ok ? 'ok' : 'no');
+      e.target.querySelector('.btn').remove();
+      done(ok, 'Answer: <code>' + esc(q.a[0]) + '</code>.');
+    };
+  }
+  if (q.opts) app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const ok = q.opts[+b.dataset.i] === q.o[0];
+    app.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (q.opts[+x.dataset.i] === q.o[0]) x.classList.add('ok'); });
+    if (!ok) b.classList.add('no');
+    done(ok, 'Answer: <code>' + esc(q.o[0]).replace(/\n/g, '⏎') + '</code>.');
+  });
+}
+
+function done(ok, ans) {
+  const q = run.qs[run.i];
+  run.res[run.i] = ok;
+  if (!ok) { run.hearts--; run.missed.push(q); }
+  const st = document.getElementById('stage');
+  st.classList.remove('hit', 'hurt'); void st.offsetWidth; st.classList.add(ok ? 'hit' : 'hurt');
+  const left = run.qs.length - run.res.filter(Boolean).length;
+  st.querySelector('.meter i').style.width = (100 * left / run.qs.length) + '%';
+  st.querySelector('.hearts').innerHTML = [0, 1, 2].map(i => heart(i < run.hearts)).join('');
+  const last = run.i === run.qs.length - 1 || run.hearts === 0;
+  const fb = document.getElementById('fb');
+  fb.innerHTML = '<div class="fb ' + (ok ? 'ok' : 'no') + '"><h3>' + (ok ? 'A clean strike!' : run.hearts ? 'The oni strikes back. −1 heart' : 'Ren falls back') + '</h3><p>' + (ok ? '' : ans + ' ') + rich(q.e) + '</p><button class="btn" id="next">' + (last ? 'End the duel' : 'Next ▸') + '</button></div>';
+  const n = document.getElementById('next');
+  n.onclick = () => { if (last) finish(); else { run.i++; duel(); window.scrollTo(0, 0); } };
+  n.focus({preventScroll: true});
+  fb.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
+function finish() {
+  const P = STORY[run.pi], won = run.hearts > 0;
+  const right = run.res.filter(Boolean).length, stars = won ? run.hearts : 0, gain = right * (run.boss ? 20 : 10);
+  const prev = save.stars[run.id] || 0;
+  if (stars > prev) save.stars[run.id] = stars;
+  save.xp += gain; persist();
+  const ch = run.boss ? P.boss : P.ch[+run.id.split('-')[1]];
+  const lines = won ? (run.boss ? ch.post : [[P.s, ch.post]]) : [[P.s, 'The ' + run.foe.name + ' was too strong this time. Read the scroll again, then return.']];
+  const final = won && run.boss && run.pi === 3;
+  talk(P, lines, run.boss && won && run.pi === 3 ? 'hana' : P.s, () => final && !save.seen.end ? (save.seen.end = 1, persist(), talk(P, ENDING, 'hana', () => result(won, right, stars, prev, gain))) : result(won, right, stars, prev, gain));
+}
+
+function result(won, right, stars, prev, gain) {
+  const P = STORY[run.pi], next = won ? nextCh() : null, id = run.id;
+  app.innerHTML = stage(P, 'ren', won ? P.s : (run.foe.who || 'foe'), null) +
+    '<div class="paper"><p class="kind">' + esc(run.foe.name) + '</p><p class="big">' + (won ? (stars === 3 ? 'Flawless victory' : 'Oni purified') : 'Defeated') + '</p>' +
+    '<div class="res-stars">' + [0, 1, 2].map(i => star(i < stars)).join('') + '</div>' +
+    '<p>' + right + ' of ' + run.res.length + ' strikes landed · +' + gain + ' XP' + (stars > prev && prev ? ' · new best' : '') + '</p>' +
+    '<div class="row"><button class="btn' + (won ? ' alt' : '') + '" id="again">Fight again</button>' + (next ? '<button class="btn" id="nx">Next: ' + esc(next.name) + '</button>' : '') + '<button class="btn alt" id="map">Journey map</button></div>' +
+    (run.missed.length ? '<h3 style="margin:20px 0 8px">Worth another look</h3><ol class="review">' + run.missed.map(q => '<li><b>' + esc(q.q || 'Predict the output') + '</b><br>' + rich(q.e) + '</li>').join('') + '</ol>' : '') + '</div>';
+  document.getElementById('again').onclick = () => play(id);
+  document.getElementById('map').onclick = mapView;
+  if (next) document.getElementById('nx').onclick = () => play(next.id);
+  (document.getElementById('nx') || document.getElementById('again')).focus({preventScroll: true});
+}
+
+document.addEventListener('keydown', e => {
+  if (!run || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const b = app.querySelector('.opt[data-i="' + (+e.key - 1) + '"]');
+  if (b && !b.disabled) b.click();
+});
+
+function start(data) {
+  if (data && data.save && data.save.stars) save = data.save;
+  else { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.stars) save = v; } catch (e) {} }
+  save.seen = save.seen || {};
+  window.claude?.hot?.snapshot?.(() => ({save}));
+  mapView();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
