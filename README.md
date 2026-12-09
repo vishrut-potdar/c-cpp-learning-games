@@ -1,10 +1,12 @@
-# C and C++ learning games
+# Code Ronin
 
-Two browser games for learning C and C++, built around a four-module syllabus: C fundamentals, functions and storage classes, arrays/strings/pointers/structures, and C++ object-oriented programming.
+A story-driven browser game for learning C and C++. A young ronin crosses four provinces, one per syllabus module, to restore the Great Scroll:
 
-- **code-ronin/**: a story game. A young ronin crosses four provinces, learns from senseis through step-by-step lessons with tap-to-answer checks, and duels bug oni.
-- **pointer-quest/**: an arcade-style route map with the same questions and no story.
+1. **Hajime Village:** C fundamentals (data types, printf/scanf, operators, decisions, loops)
+2. **Kansū Bamboo Forest:** functions, recursion, storage classes, arrays
+3. **Port of Yubisashi:** 2D arrays, strings, pointers, structures
+4. **Shiro Castle:** C++ and object-oriented programming
 
-Both are single HTML files. Open `index.html` in a browser; no build step.
+Each chapter has a step-by-step lesson with tap-to-answer checks, then a duel against a bug oni: predict the output, fix the bug, fill the blank. Every "predict the output" answer has been checked against real gcc/g++ output.
 
-Question types: predict the output, fix the bug, fill the blank and concept checks. Every "predict the output" answer has been checked against real gcc/g++ output.
+Open `index.html` in a browser. It is a single file with no build step.
