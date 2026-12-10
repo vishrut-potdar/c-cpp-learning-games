@@ -21,7 +21,7 @@ body{margin:0;background:var(--bg);color:#efe8da;font:16px/1.6 "Zen Kaku Gothic 
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid #ffb4a6;outline-offset:2px}
 h1,h2,h3,.nm,.big{font-family:"Shippori Mincho B1",Georgia,serif}
-code,pre{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+code,pre,.code,.code input{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
 code{background:rgba(29,26,22,.1);padding:1px 5px;border-radius:5px;font-size:.9em;overflow-wrap:anywhere}
 #app{max-width:980px;margin:0 auto;padding:16px max(16px,4vw) 48px}
 .stage{position:relative;height:clamp(200px,34vw,300px);border-radius:18px;overflow:hidden;border:3px solid var(--edge);background:#222}
@@ -61,7 +61,7 @@ code{background:rgba(29,26,22,.1);padding:1px 5px;border-radius:5px;font-size:.9
 .code .ln{display:block;padding:0 14px;white-space:pre;min-height:1.6em}
 .code .ln::before{content:attr(data-n);display:inline-block;width:2.2em;color:#7d7462;user-select:none}
 button.ln{width:100%;text-align:left;background:none;border:0;border-left:4px solid transparent;font:inherit;color:inherit}
-button.ln:hover:not(:disabled){background:#2d2a24;border-left-color:#ff8a75}
+.code.armed button.ln:hover:not(:disabled){background:#2d2a24;border-left-color:#ff8a75}
 button.ln.ok{background:#1d4a2f;border-left-color:#3ddc84}button.ln.no{background:#5a2018;border-left-color:#ff7a5c}
 .k{color:#ff9e64}.s{color:#b8e07a}.n{color:#7ac8ff}.c{color:#8a8272;font-style:italic}.p{color:#d7a6ff}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -103,7 +103,7 @@ button.ln.ok{background:#1d4a2f;border-left-color:#3ddc84}button.ln.no{backgroun
 .review li{margin-bottom:10px}
 .foot{font-size:13px;color:#9c94a8;margin-top:22px}
 .linkish{background:none;border:0;text-decoration:underline;padding:4px;color:inherit;font-size:13px}
-@media(max-width:600px){.opts{grid-template-columns:1fr}.who{width:120px}.who.l{left:0}.who.r{right:0}.node{width:88px}.code{font-size:13.5px}.say p{font-size:17px}.hp{width:46%}}
+@media(max-width:600px){.code .ln{white-space:pre-wrap;overflow-wrap:anywhere;padding-left:calc(14px + 2.2em);text-indent:-2.2em}.code .ln::before{text-indent:0}.opts{grid-template-columns:1fr}.who{width:120px}.who.l{left:0}.who.r{right:0}.node{width:88px}.code{font-size:13.5px}.say p{font-size:17px}.hp{width:46%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -122,7 +122,7 @@ const MODS = [
 int main(void) {
     printf("Hi");
     return 0;
-}`,a:['stdio.h'],e:'`stdio.h` (standard input/output) declares `printf` and `scanf`.'},
+}`,a:['stdio.h','<stdio.h>'],e:'`stdio.h` (standard input/output) declares `printf` and `scanf`.'},
   {t:'b',q:'This won\'t compile. Click the broken line.',c:R`#include <stdio.h>
 int main(void) {
     printf("Hello, C!\n")
@@ -163,7 +163,7 @@ printf("%f", d);`,o:['2.000000','2.500000','2.5','2'],e:'C does not simplify fra
 float b = 2.5;
 printf("%d %f", a, b);`,o:['5 2.500000','5 2.5','5.000000 2.500000','5 2'],e:'%d prints the int as is; %f prints 6 digits after the decimal point.'},
   {t:'o',c:R`printf("%.2f", 3.14159);`,o:['3.14','3.141590','3.1','3.15'],e:'%.2f rounds to two places after the decimal point.'},
-  {t:'b',q:'This crashes at runtime. Click the bug.',c:R`#include <stdio.h>
+  {t:'b',q:'This misbehaves at runtime (undefined behaviour, usually a crash). Click the bug.',c:R`#include <stdio.h>
 int main(void) {
     int age;
     printf("Enter age: ");
@@ -258,10 +258,10 @@ do {
         printf("*");
     printf("\n");
 }`,o:['*\n**\n***','***\n***\n***','***\n**\n*','******'],e:'The inner loop runs i times on row i.'},
-  {t:'b',q:'This loop never ends. Click the bug.',c:R`int sum = 0;
+  {t:'b',q:'This loop runs far too long. Click the bug.',c:R`int sum = 0;
 for (int i = 1; i <= 5; i--)
     sum += i;
-printf("%d", sum);`,a:1,e:'i-- moves away from 5, so i <= 5 stays true. It should be i++.'},
+printf("%d", sum);`,a:1,e:'i-- moves away from 5, so i <= 5 stays true and the loop keeps going (until int overflows, which is undefined behaviour). It should be i++.'},
   {t:'o',c:R`int n = 0;
 again:
 n++;
@@ -290,13 +290,13 @@ int main(void) {
 int add(int a, int b) {
     int s = a + b;
     return;
-}`,a:8,e:'add promises an int but `return;` sends nothing back. It should be `return s;`.'},
+}`,a:8,e:'add promises an int but `return;` sends nothing back. Modern compilers reject it (older ones only warn). It should be `return s;`.'},
   {t:'f',q:'This function returns nothing.',c:R`___ greet(void) {
     printf("Hi");
 }`,a:['void'],e:'`void` as the return type means no value is returned.'},
   {t:'m',q:'Which is true of library functions?',o:['They are pre-written and declared in headers like math.h','You must write their body before using them','They cannot take arguments','They need no header or linking'],e:'Library functions come with the compiler; you include the header and call them.'}
  ]},
- {n:'Call by value and reference', l:"C passes copies of arguments (call by value), so changing a parameter doesn't touch the caller's variable. To let a function change it, pass its address and take a pointer parameter (call by reference): `void bump(int *p)` called as `bump(&n)`.", qs:[
+ {n:'Call by value and reference', l:"C passes copies of arguments (call by value), so changing a parameter doesn't touch the caller's variable. To let a function change it, pass its address and take a pointer parameter: `void bump(int *p)` called as `bump(&n)`. Your syllabus calls this call by reference; strictly, C still copies, it just copies the address.", qs:[
   {t:'o',c:R`#include <stdio.h>
 void show(int x) { x = x * 2; printf("%d ", x); }
 int main(void) {
@@ -391,7 +391,7 @@ printf("%d %d", a[1], a[4]);`,o:['2 0','2 garbage','1 0','compile error'],e:'Ind
 int s = 0;
 for (int i = 0; i < 5; i++) s += a[i];
 printf("%d", s);`,o:['66','43','23','5'],e:'4 + 8 + 15 + 16 + 23 = 66.'},
-  {t:'b',q:'Click the line that writes past the array.',c:R`int a[5];
+  {t:'b',q:'Click the line that lets i go one step too far.',c:R`int a[5];
 for (int i = 0; i <= 5; i++)
     a[i] = i * i;`,a:1,e:'Valid indices are 0 to 4. `i <= 5` also writes a[5]; use `i < 5`.'},
   {t:'f',q:'Count the elements of a.',c:R`int a[] = {3, 1, 4, 1, 5, 9};
@@ -567,7 +567,7 @@ int main() {
     std::cout << A::v + B::v;
     return 0;
 }`,o:['30','1020','10','compile error'],e:'Namespaces let two variables share a name; :: picks which one.'},
-  {t:'m',q:'Which stream is meant for error messages?',o:['cerr','cout','cin','cprint'],e:'cerr writes to the standard error stream and is not buffered.'},
+  {t:'m',q:'Which stream is meant for error messages?',o:['cerr','cout','cin','cprint'],e:'cerr writes to the standard error stream and shows each message straight away.'},
   {t:'m',q:'Which of these does C++ have but C does not?',o:['Function overloading','Pointers','Structures','for loops'],e:'C cannot have two functions with the same name.'}
  ]},
  {n:'References, const, inline, overloading', l:"A reference is another name for an existing variable: `int &r = x;`. It must be initialised and always refers to the same variable. `const` makes something read-only. `inline` asks the compiler to paste a small function's body where it's called. Function overloading: several functions with one name but different parameter lists; return type alone is not enough.", qs:[
@@ -871,7 +871,7 @@ int main() {
 public:
     Derived(int x) : ___(x) { }
 };`,a:['Base'],e:'The base is initialised in the member initialiser list.'},
-  {t:'m',q:'Why use a virtual base class in a diamond?',o:['So the bottom class gets one shared copy of the top base','To make the base abstract','To speed up function calls','To reach private members'],e:'Without it, D holds two copies of A and a.v is ambiguous.'},
+  {t:'m',q:'Why use a virtual base class in a diamond?',o:['So the bottom class gets one shared copy of the top base','To make the base abstract','To speed up function calls','To reach private members'],e:'Without it, D holds two copies of A and d.v is ambiguous.'},
   {t:'o',c:R`#include <iostream>
 using namespace std;
 class A { public: int v = 1; A() { cout << "A"; } };
@@ -1324,7 +1324,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const rich = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
-const norm = s => s.replace(/\s+/g, '').replace(/;$/, '');
+const norm = s => s.trim().replace(/;\s*$/, '').replace(/\s+/g, ' ').replace(/ ?([^\w ]) ?/g, '$1');
 const KW = 'int|char|float|double|void|return|if|else|for|while|do|switch|case|break|continue|default|goto|struct|const|static|extern|register|unsigned|signed|short|long|sizeof|class|public|private|protected|virtual|friend|inline|namespace|using|operator|this|new|delete|auto|bool|true|false|std|cout|cin|cerr|endl';
 const TOK = new RegExp('(\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/)|("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')|(#\\s*\\w+(?:\\s*<[^>]*>)?)|\\b(' + KW + ')\\b|\\b(0x[0-9a-fA-F]+|\\d+(?:\\.\\d+)?f?)\\b', 'g');
 function hl(src) {
@@ -1361,7 +1361,8 @@ function talk(P, lines, right, then) {
       app.innerHTML = stage(P, 'ren', right, right) + '<div class="paper scroll"><p class="kind">Scroll of ' + esc(P.place) + '</p><h2>' + esc(ln[1]) + '</h2><p>' + rich(ln[2]) + '</p><div class="row"><button class="btn" id="adv">I understand. Begin the duel</button></div></div>';
     } else {
       const who = ln[0], nm = who === 'foe' ? run.foe.name : CH[who].n;
-      app.innerHTML = stage(P, 'ren', right, who) + '<div class="paper say' + (who === 'nar' ? ' nar' : '') + '" id="box">' + (nm ? '<span class="tag">' + esc(nm) + '</span>' : '') + '<p>' + rich(ln[1]) + '</p><div class="row"><button class="btn" id="adv">' + (i < lines.length - 1 ? 'Next ▸' : 'Continue ▸') + '</button><button class="btn ghost" id="skip">Skip scene</button><button class="linkish" id="home">Journey map</button></div></div>';
+      const opp = who !== 'ren' && who !== 'nar' ? who : right;
+      app.innerHTML = stage(P, 'ren', opp, who) + '<div class="paper say' + (who === 'nar' ? ' nar' : '') + '" id="box">' + (nm ? '<span class="tag">' + esc(nm) + '</span>' : '') + '<p>' + rich(ln[1]) + '</p><div class="row"><button class="btn" id="adv">' + (i < lines.length - 1 ? 'Next ▸' : 'Continue ▸') + '</button><button class="btn ghost" id="skip">Skip scene</button><button class="linkish" id="home">Journey map</button></div></div>';
       document.getElementById('box').onclick = e => { if (e.target.tagName !== 'BUTTON') adv(); };
       document.getElementById('skip').onclick = () => { i = lines.length; adv(); };
       document.getElementById('home').onclick = mapView;
@@ -1387,7 +1388,7 @@ function mapView() {
         const s = save.stars[c.id] || 0, boss = c.li === 'b';
         return '<button class="node' + (s ? ' done' : '') + (boss ? ' boss' : '') + (next && next.id === c.id ? ' next' : '') + '" data-go="' + c.id + '" aria-label="' + esc(c.name) + ', ' + s + ' stars"><span class="dot">' + (boss ? '鬼' : c.li + 1) + '</span><span class="stars">' + [0, 1, 2].map(i => star(i < s)).join('') + '</span><span class="nm">' + esc(c.name) + '</span></button>';
       }).join('') + '</div></div></section>').join('') +
-    '<p class="foot">An original story. Progress is saved in this browser only. Output questions assume a typical 64-bit PC compiler (32-bit int). Keys 1–4 answer, Enter continues. <button class="linkish" id="reset">Reset progress</button></p>';
+    '<p class="foot">An original story. Progress is saved in this browser only. Output questions assume a typical 64-bit PC compiler (32-bit int). Output answers ignore trailing spaces. Keys 1–4 answer, Enter continues. <button class="linkish" id="reset">Reset progress</button></p>';
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => play(b.dataset.go));
   const pro = () => { run = null; talk(title, PROLOGUE, 'kuro', () => { save.seen.pro = 1; persist(); next ? play(next.id) : mapView(); }); };
   document.getElementById('pro').onclick = () => { run = null; talk(title, PROLOGUE, 'kuro', mapView); };
@@ -1398,10 +1399,17 @@ function mapView() {
   window.scrollTo(0, 0);
 }
 
+// one question per chapter first, then fill up to 8 from the rest
+function bossQs(M) {
+  const pools = M.lv.map(l => shuffle(l.qs));
+  const picks = pools.map(p => p[0]).slice(0, 8);
+  return shuffle(picks.concat(shuffle(pools.flatMap(p => p.slice(1))).slice(0, 8 - picks.length)));
+}
+
 function play(id) {
   const [ps, li] = id.split('-'), pi = +ps, P = STORY[pi], M = MODS[pi], boss = li === 'b';
   const ch = boss ? P.boss : P.ch[+li];
-  const qs = boss ? shuffle(M.lv.flatMap(l => l.qs)).slice(0, 8) : shuffle(M.lv[+li].qs);
+  const qs = boss ? bossQs(M) : shuffle(M.lv[+li].qs);
   run = {id, pi, boss, foe: {name: ch.foe, boss, who: ch.who}, lesson: boss ? null : M.lv[+li], qs: qs.map(q => ({...q, opts: q.o ? shuffle(q.o) : null})), i: 0, hearts: 3, res: [], missed: []};
   const steps = [];
   if (!save.seen['p' + pi]) { steps.push(n => talk(P, P.intro, P.s, n)); save.seen['p' + pi] = 1; persist(); }
@@ -1449,11 +1457,11 @@ function duel() {
   let body = '';
   if (q.t === 'b') body = '<div class="code">' + q.c.split('\n').map((ln, i) => '<button class="ln" data-l="' + i + '" data-n="' + (i + 1) + '">' + (hl(ln) || ' ') + '</button>').join('') + '</div>';
   else if (q.t === 'f') {
-    const html = q.c.split('___').map(hl).join('<input id="blank" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">');
+    const html = hl(q.c).replace('___', '<input id="blank" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer">');
     body = '<form id="ff"><div class="code">' + html.split('\n').map((ln, i) => '<span class="ln" data-n="' + (i + 1) + '">' + (ln || ' ') + '</span>').join('') + '</div><button class="btn">Strike</button></form>';
   } else {
     if (q.c) body = '<div class="code">' + q.c.split('\n').map((ln, i) => '<span class="ln" data-n="' + (i + 1) + '">' + (hl(ln) || ' ') + '</span>').join('') + '</div>';
-    body += '<div class="opts">' + q.opts.map((o, i) => '<button class="opt" data-i="' + i + '"><b>' + (i + 1) + '</b>' + (q.t === 'o' ? '<pre>' + esc(o) + '</pre>' : '<span>' + esc(o) + '</span>') + '</button>').join('') + '</div>';
+    body += '<div class="opts">' + q.opts.map((o, i) => '<button class="opt" data-i="' + i + '" aria-label="' + (i + 1) + ': ' + esc(o.replace(/\n/g, ', new line, ')) + '"><b>' + (i + 1) + '</b>' + (q.t === 'o' ? '<pre>' + esc(o) + '</pre>' : '<span>' + esc(o) + '</span>') + '</button>').join('') + '</div>';
   }
   app.innerHTML = stage(P, 'ren', foeSide, null, hud) + '<div class="paper"><p class="kind">' + KIND[q.t] + '</p><h2 class="prompt">' + esc(q.q || 'What does this print?') + '</h2>' + body + '<div id="fb"></div>' + (run.lesson ? '<details class="peek"><summary>Peek at the scroll</summary><p>' + rich(run.lesson.l) + '</p></details>' : '') + '<div class="row" style="margin-top:12px"><button class="linkish" id="flee">Retreat to the journey map</button></div></div>';
   document.getElementById('flee').onclick = mapView;
@@ -1507,20 +1515,24 @@ function finish() {
   const right = run.res.filter(Boolean).length, stars = won ? run.hearts : 0, gain = right * (run.boss ? 20 : 10);
   const prev = save.stars[run.id] || 0;
   if (stars > prev) save.stars[run.id] = stars;
-  save.xp += gain; persist();
+  if (won) save.xp += gain;
+  persist();
   const ch = run.boss ? P.boss : P.ch[+run.id.split('-')[1]];
   const lines = won ? (run.boss ? ch.post : [[P.s, ch.post]]) : [[P.s, 'The ' + run.foe.name + ' was too strong this time. Read the scroll again, then return.']];
   const final = won && run.boss && run.pi === 3;
-  talk(P, lines, run.boss && won && run.pi === 3 ? 'hana' : P.s, () => final && !save.seen.end ? (save.seen.end = 1, persist(), talk(P, ENDING, 'hana', () => result(won, right, stars, prev, gain))) : result(won, right, stars, prev, gain));
+  const missing = STORY.filter((Q, i) => !save.stars[i + '-b']).map(Q => Q.place);
+  if (final && missing.length) lines.push(['hana', 'Kuromaru is beaten, but the Scroll is still missing the pieces from ' + missing.join(', ') + '. Win them back and it will be whole.']);
+  const res = () => result(won, right, stars, prev, won ? gain : 0, final && !missing.length);
+  talk(P, lines, P.s, () => final && !missing.length ? (save.seen.end = 1, persist(), talk(P, ENDING, 'hana', res)) : res());
 }
 
-function result(won, right, stars, prev, gain) {
+function result(won, right, stars, prev, gain, ended) {
   const P = STORY[run.pi], next = won ? nextCh() : null, id = run.id;
   app.innerHTML = stage(P, 'ren', won ? P.s : (run.foe.who || 'foe'), null) +
-    '<div class="paper"><p class="kind">' + esc(run.foe.name) + '</p><p class="big">' + (won ? (stars === 3 ? 'Flawless victory' : 'Oni purified') : 'Defeated') + '</p>' +
+    '<div class="paper"><p class="kind">' + esc(run.foe.name) + '</p><p class="big">' + (ended ? 'The Great Scroll is restored' : won ? (stars === 3 ? 'Flawless victory' : 'Oni purified') : 'Defeated') + '</p>' +
     '<div class="res-stars">' + [0, 1, 2].map(i => star(i < stars)).join('') + '</div>' +
-    '<p>' + right + ' of ' + run.res.length + ' strikes landed · +' + gain + ' XP' + (stars > prev && prev ? ' · new best' : '') + '</p>' +
-    '<div class="row"><button class="btn' + (won ? ' alt' : '') + '" id="again">Fight again</button>' + (next ? '<button class="btn" id="nx">Next: ' + esc(next.name) + '</button>' : '') + '<button class="btn alt" id="map">Journey map</button></div>' +
+    (ended ? '<p>You finished the story. Every chapter stays open for revision; replay any of them for three stars.</p>' : '') + '<p>' + right + ' of ' + run.res.length + ' strikes landed · ' + (won ? '+' + gain + ' XP' : 'no XP for a lost duel') + (stars > prev && prev ? ' · new best' : '') + '</p>' +
+    '<div class="row"><button class="btn' + (won ? ' alt' : '') + '" id="again">Fight again</button>' + (next ? '<button class="btn" id="nx">' + (ended ? 'Unfinished: ' : 'Next: ') + esc(next.name) + '</button>' : '') + '<button class="btn alt" id="map">Journey map</button></div>' +
     (run.missed.length ? '<h3 style="margin:20px 0 8px">Worth another look</h3><ol class="review">' + run.missed.map(q => '<li><b>' + esc(q.q || 'Predict the output') + '</b><br>' + rich(q.e) + '</li>').join('') + '</ol>' : '') + '</div>';
   document.getElementById('again').onclick = () => play(id);
   document.getElementById('map').onclick = mapView;
@@ -1528,6 +1540,8 @@ function result(won, right, stars, prev, gain) {
   (document.getElementById('nx') || document.getElementById('again')).focus({preventScroll: true});
 }
 
+// hover highlight only once the pointer really moves over the code, not where it happened to rest
+document.addEventListener('pointermove', e => { const c = e.target.closest && e.target.closest('.code'); if (c) c.classList.add('armed'); });
 document.addEventListener('keydown', e => {
   if (!run || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
   const b = app.querySelector('.opt[data-i="' + (+e.key - 1) + '"]');
